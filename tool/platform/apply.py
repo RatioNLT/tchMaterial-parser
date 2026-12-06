@@ -29,10 +29,14 @@ def copy_overlay() -> None:
         if source.is_dir():
             continue
         relative = source.relative_to(OVERLAY)
-        target = ROOT / relative
-        # 目标平台目录必须已经由 flutter create 生成
-        if not target.parent.exists():
+        # 只要求平台根目录存在（由 flutter create 生成）；子目录按需创建，
+        # 因为 flutter create 不会生成 res/xml 这类自定义目录。
+        platform_root = relative.parts[0] if relative.parts else ""
+        if platform_root not in ("android", "linux", "windows", "macos"):
             continue
+        if not (ROOT / platform_root).exists():
+            continue
+        target = ROOT / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
         print(f"overlay: {relative}")
