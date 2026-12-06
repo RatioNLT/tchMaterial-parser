@@ -85,6 +85,46 @@ def patch_android_namespace() -> None:
         return
 
 
+LINUX_ICON_SNIPPET = """
+  {
+    // 窗口图标：从可执行文件所在目录加载打包时附带的 app_icon.png
+    gchar exe_path[PATH_MAX];
+    ssize_t len = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
+    if (len > 0) {
+      exe_path[len] = '\\0';
+      gchar* dir = g_path_get_dirname(exe_path);
+      gchar* icon = g_build_filename(dir, "app_icon.png", NULL);
+      gtk_window_set_icon_from_file(window, icon, NULL);
+      g_free(icon);
+      g_free(dir);
+    }
+  }
+"""
+
+
+def patch_linux_icon() -> None:
+    """给 Linux 窗口设置图标；同时保证打包时会带上 app_icon.png。"""
+    path = ROOT / "linux" / "my_application.cc"
+    if not path.exists():
+        return
+    text = path.read_text(encoding="utf-8")
+    if "app_icon.png" in text:
+        return
+    anchor = "  gtk_window_set_default_size(window, "
+    index = text.find(anchor)
+    if index < 0:
+        print("warning: 未找到 gtk_window_set_default_size，跳过 Linux 图标", file=sys.stderr)
+        return
+    line_end = text.find("\n", index)
+    if line_end < 0:
+        return
+    text = text[: line_end + 1] + LINUX_ICON_SNIPPET + text[line_end + 1 :]
+    if "#include <unistd.h>" not in text:
+        text = text.replace("#include <gtk/gtk.h>", "#include <gtk/gtk.h>\n#include <limits.h>\n#include <unistd.h>", 1)
+    path.write_text(text, encoding="utf-8")
+    print("patched: linux/my_application.cc (window icon)")
+
+
 def patch_windows_title() -> None:
     """Windows 窗口标题默认取自工程名，改成可读的应用名。"""
     path = ROOT / "windows" / "runner" / "main.cpp"
@@ -110,6 +150,8 @@ def main() -> int:
         print("skip: 当前构建未包含 android 平台")
     if (ROOT / "windows").exists():
         patch_windows_title()
+    if (ROOT / "linux").exists():
+        patch_linux_icon()
     return 0
 
 

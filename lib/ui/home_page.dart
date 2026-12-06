@@ -94,7 +94,12 @@ class _HomePageState extends State<HomePage> {
 
   /// 手动切换保存位置。
   Future<void> _changeStorage() async {
-    if (!Platform.isAndroid) return;
+    if (!Platform.isAndroid) {
+      // 桌面端：直接用系统目录选择器
+      final changed = await state.chooseCustomDirectory();
+      if (!changed && mounted) _toast('未选择目录');
+      return;
+    }
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -608,11 +613,10 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
               ),
-              if (Platform.isAndroid)
-                TextButton(
-                  onPressed: _changeStorage,
-                  child: const Text('更改', style: TextStyle(fontSize: 12)),
-                ),
+              TextButton(
+                onPressed: _changeStorage,
+                child: const Text('更改', style: TextStyle(fontSize: 12)),
+              ),
               const SizedBox(width: 8),
               FilledButton.icon(
                 onPressed: _download,

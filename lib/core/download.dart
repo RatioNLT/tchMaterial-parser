@@ -54,6 +54,9 @@ class DownloadManager extends ChangeNotifier {
   DownloadTarget target;
   String? treeUri;
 
+  /// 桌面端自选的保存目录；为空时用平台默认目录。
+  String documentsDir = '';
+
   final List<DownloadTask> _tasks = <DownloadTask>[];
   bool _stopping = false;
   bool _parsing = false;
@@ -341,6 +344,7 @@ class DownloadManager extends ChangeNotifier {
         sourcePath: tempPath,
         fileName: task.fileName,
         target: target,
+        directory: documentsDir.isEmpty ? null : documentsDir,
         subdirectory: task.subdirectory.isEmpty ? null : task.subdirectory,
         treeUri: treeUri,
       );

@@ -1,3 +1,4 @@
+import 'package:file_selector/file_selector.dart';
 /// 平台差异：下载目录策略、SAF 目录选择、写出文件与调用系统打开。
 ///
 /// Android 的策略（按用户要求）：
@@ -129,12 +130,13 @@ Future<PublishResult> publishFile({
   required String sourcePath,
   required String fileName,
   required DownloadTarget target,
+  String? directoryOverride,
   String? subdirectory,
   String? treeUri,
 }) async {
   if (target == DownloadTarget.documents) {
-    // 有“所有文件访问”时直接用文件 API，避免额外的原生往返
-    final directory = await documentsDirectory();
+    // 有“所有文件访问”或桌面端自选目录时直接用文件 API，避免额外的原生往返
+    final directory = directoryOverride ?? await documentsDirectory();
     final destination = Directory(directory)..createSync(recursive: true);
     final target_ = File('${destination.path}${Platform.pathSeparator}$fileName');
     await File(sourcePath).copy(target_.path);
@@ -153,6 +155,16 @@ Future<PublishResult> publishFile({
     throw FileSystemException(error.message ?? '无法写入所选位置');
   } on MissingPluginException {
     throw FileSystemException('当前平台不支持该写入方式');
+  }
+}
+
+/// 桌面端用系统目录选择器；Android 返回 null（改用 SAF）。
+Future<String?> pickDirectoryDialog() async {
+  if (Platform.isAndroid) return null;
+  try {
+    return await getDirectoryPath();
+  } on Exception {
+    return null;
   }
 }
 

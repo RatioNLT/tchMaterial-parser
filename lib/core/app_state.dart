@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'auth.dart';
@@ -88,6 +89,8 @@ class AppState extends ChangeNotifier {
       _applyTarget(DownloadTarget.documents, persist: false);
     }
     _downloadDir = await _currentLocationLabel();
+    _downloads.documentsDir = _settings.downloadDir ?? '';
+    await _importLegacyWindowsToken();
     notifyListeners();
     await refreshCatalog();
   }
@@ -142,6 +145,51 @@ class AppState extends ChangeNotifier {
     needsStoragePrompt = false;
     notifyListeners();
     return true;
+  }
+
+  /// 桌面端：用系统对话框选择任意目录。
+  Future<bool> chooseCustomDirectory() async {
+    final path = await pickDirectoryDialog();
+    if (path == null) return false;
+    _settings.downloadDir = path;
+    _downloadDir = path;
+    _downloads.documentsDir = path;
+    _applyTarget(DownloadTarget.documents, persist: true);
+    await _store.save(_settings);
+    notifyListeners();
+    return true;
+  }
+
+  /// Windows 上如果装过原 Python 版，尝试沿用它的 Token（写在同一注册表键下）。
+  Future<void> _importLegacyWindowsToken() async {
+    if (!Platform.isWindows || credentials.accessToken.isNotEmpty) return;
+    try {
+      final result = await Process.run('reg', <String>[
+        'query',
+        r'HKCU\Software\tchMaterial-parser',
+        '/v',
+        'AccessToken',
+      ]);
+      if (result.exitCode != 0) return;
+      final match = RegExp(r'AccessToken\s+REG_SZ\s+(\S+)').firstMatch(result.stdout.toString());
+      final token = match?.group(1);
+      if (token == null || token.isEmpty) return;
+      String? macKey;
+      final macResult = await Process.run('reg', <String>[
+        'query',
+        r'HKCU\Software\tchMaterial-parser',
+        '/v',
+        'MacKey',
+      ]);
+      if (macResult.exitCode == 0) {
+        macKey = RegExp(r'MacKey\s+REG_SZ\s+(\S+)').firstMatch(macResult.stdout.toString())?.group(1);
+      }
+      _settings.credentials = TokenCredentials(accessToken: token, macKey: macKey);
+      await _store.save(_settings);
+      debugPrint('已从原版注册表导入 Token');
+    } on Exception {
+      // 注册表读取失败不影响使用
+    }
   }
 
   /// 使用 Download 目录（不需要敏感权限）。
