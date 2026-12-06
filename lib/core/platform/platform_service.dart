@@ -15,7 +15,7 @@ import 'package:path_provider/path_provider.dart';
 const MethodChannel _channel = MethodChannel('tchmaterial/platform');
 
 /// 应用在所有目标位置下的子目录名。
-const String kDownloadSubdirectory = '教材下载';
+const String kDownloadSubdirectory = 'Textbooks';
 
 /// 下载目标的三种模式。
 enum DownloadTarget { documents, saf, downloads }

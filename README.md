@@ -20,17 +20,17 @@
 ### Android 保存位置策略
 
 1. **首次启动就申请**「所有文件访问」（写入公共文档目录需要它）；
-2. 授权成功 → 保存到 `/storage/emulated/0/Documents/教材下载`；
+2. 授权成功 → 保存到 `/storage/emulated/0/Documents/Textbooks`；
 3. 用户想换位置 → 用系统目录选择器（SAF）自己选，权限持久化；
-4. 拒绝授权 → 改用 MediaStore 写入 `Download/教材下载`（不需要敏感权限）。
+4. 拒绝授权 → 改用 MediaStore 写入 `Download/Textbooks`（不需要敏感权限）。
 
 主界面底部显示当前保存位置，点“更改”可随时切换。
 
 | 平台 | 默认下载目录 | 打开文件 |
 | --- | --- | --- |
-| Android | `/storage/emulated/0/Documents/教材下载`（需「所有文件访问」；不可用时退回应用外部目录） | FileProvider 交给系统默认应用（浏览器 / 阅读器） |
-| Linux | `~/Documents/教材下载`（无 Documents 时用 `~/Downloads`） | `xdg-open` |
-| Windows | `%USERPROFILE%\Documents\教材下载` | 系统默认程序 |
+| Android | `/storage/emulated/0/Documents/Textbooks`（需「所有文件访问」；不可用时退回应用外部目录） | FileProvider 交给系统默认应用（浏览器 / 阅读器） |
+| Linux | `~/Documents/Textbooks`（无 Documents 时用 `~/Downloads`） | `xdg-open` |
+| Windows | `%USERPROFILE%\Documents\Textbooks` | 系统默认程序 |
 
 Android 首次下载前会提示授予「所有文件访问」，否则无法写入公共文档目录。
 

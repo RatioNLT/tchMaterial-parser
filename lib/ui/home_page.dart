@@ -52,7 +52,7 @@ class _HomePageState extends State<HomePage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: const <Widget>[
-            Text('默认保存到“文档/Documents/教材下载”。'),
+            Text('默认保存到 “Documents/Textbooks”。'),
             SizedBox(height: 8),
             Text('写入公共文档目录需要「所有文件访问」权限；也可以自己选一个目录，或者改为保存到 Download。',
                 style: TextStyle(fontSize: 12)),
