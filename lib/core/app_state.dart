@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -18,7 +19,13 @@ class AppState extends ChangeNotifier {
     _client = NetworkClient(credentials: () => credentials);
     _parser = ResourceParser(_client);
     _catalog = CatalogService(_client);
-    _downloads = DownloadManager(client: _client, parser: _parser, onChanged: notifyListeners);
+    _downloads = DownloadManager(
+      client: _client,
+      parser: _parser,
+      target: DownloadTarget.documents,
+      treeUri: null,
+      onChanged: notifyListeners,
+    );
   }
 
   final SettingsStore _store = SettingsStore();
@@ -51,11 +58,100 @@ class AppState extends ChangeNotifier {
         AppThemeMode.system => ThemeMode.system,
       };
 
+  /// 是否需要在首次启动时询问存储位置（Android 未授权“所有文件访问”时）。
+  bool needsStoragePrompt = false;
+
+  /// 当前下载目标模式。
+  DownloadTarget get target => _downloads.target;
+
   Future<void> initialize() async {
     _settings = await _store.load();
-    _downloadDir = _settings.downloadDir ?? await defaultDownloadDirectory();
+    if (Platform.isAndroid) {
+      final granted = await hasAllFilesAccess();
+      final stored = _settings.targetMode;
+      if (!granted && stored == null) {
+        // 首次启动：先索要权限，由界面弹窗引导
+        needsStoragePrompt = true;
+        _applyTarget(DownloadTarget.downloads, persist: false);
+      } else if (stored == 'saf' && (_settings.safTreeUri?.isNotEmpty ?? false)) {
+        _applyTarget(DownloadTarget.saf, persist: false);
+      } else if (granted || stored == 'documents') {
+        _applyTarget(DownloadTarget.documents, persist: false);
+      } else {
+        _applyTarget(DownloadTarget.downloads, persist: false);
+      }
+    } else {
+      _applyTarget(DownloadTarget.documents, persist: false);
+    }
+    _downloadDir = await _currentLocationLabel();
     notifyListeners();
     await refreshCatalog();
+  }
+
+  void _applyTarget(DownloadTarget mode, {required bool persist}) {
+    _downloads.target = mode;
+    _downloads.treeUri = _settings.safTreeUri;
+    if (persist) {
+      _settings.targetMode = switch (mode) {
+        DownloadTarget.documents => 'documents',
+        DownloadTarget.saf => 'saf',
+        DownloadTarget.downloads => 'downloads',
+      };
+      _settings.permissionAsked = true;
+    }
+  }
+
+  Future<String> _currentLocationLabel() async {
+    switch (_downloads.target) {
+      case DownloadTarget.documents:
+        return documentsDirectory();
+      case DownloadTarget.saf:
+        final uri = _settings.safTreeUri;
+        return uri == null ? '尚未选择目录' : '自选目录（SAF）：${Uri.parse(uri).pathSegments.last}';
+      case DownloadTarget.downloads:
+        return Platform.isAndroid ? 'Download/$kDownloadSubdirectory' : await documentsDirectory();
+    }
+  }
+
+  /// 申请“所有文件访问”，成功后切回 Documents。
+  Future<bool> requestDocumentsAccess() async {
+    final granted = await requestAllFilesAccess() || await hasAllFilesAccess();
+    if (granted) {
+      _applyTarget(DownloadTarget.documents, persist: true);
+      _settings.safTreeUri = null;
+      await _store.save(_settings);
+      _downloadDir = await _currentLocationLabel();
+      needsStoragePrompt = false;
+      notifyListeners();
+    }
+    return granted;
+  }
+
+  /// 让用户用 SAF 选择目录。
+  Future<bool> chooseSafDirectory() async {
+    final uri = await pickDirectory();
+    if (uri == null) return false;
+    _settings.safTreeUri = uri;
+    _applyTarget(DownloadTarget.saf, persist: true);
+    await _store.save(_settings);
+    _downloadDir = await _currentLocationLabel();
+    needsStoragePrompt = false;
+    notifyListeners();
+    return true;
+  }
+
+  /// 使用 Download 目录（不需要敏感权限）。
+  Future<void> useDownloadDirectory() async {
+    _applyTarget(DownloadTarget.downloads, persist: true);
+    await _store.save(_settings);
+    _downloadDir = await _currentLocationLabel();
+    needsStoragePrompt = false;
+    notifyListeners();
+  }
+
+  void dismissStoragePrompt() {
+    needsStoragePrompt = false;
+    notifyListeners();
   }
 
   Future<AppSettings> refreshSettings() async {
@@ -110,13 +206,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> setTheme(AppThemeMode mode) async {
     _settings.theme = mode;
-    await _store.save(_settings);
-    notifyListeners();
-  }
-
-  Future<void> setDownloadDir(String directory) async {
-    _settings.downloadDir = directory;
-    _downloadDir = directory;
     await _store.save(_settings);
     notifyListeners();
   }

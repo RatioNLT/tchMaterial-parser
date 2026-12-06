@@ -14,6 +14,9 @@ const String _keyMacKey = 'mac_key';
 const String _keyTokenDiff = 'token_diff';
 const String _keyTheme = 'theme';
 const String _keyDownloadDir = 'download_dir';
+const String _keyTargetMode = 'target_mode';
+const String _keySafTree = 'saf_tree_uri';
+const String _keyPermissionAsked = 'permission_asked';
 
 enum AppThemeMode { system, light, dark }
 
@@ -22,11 +25,21 @@ class AppSettings {
     this.credentials = const TokenCredentials(),
     this.theme = AppThemeMode.system,
     this.downloadDir,
+    this.targetMode,
+    this.safTreeUri,
+    this.permissionAsked = false,
   });
 
   TokenCredentials credentials;
   AppThemeMode theme;
   String? downloadDir;
+
+  /// `documents` / `saf` / `downloads`；空表示还没选过。
+  String? targetMode;
+  String? safTreeUri;
+
+  /// 是否已经在首次启动时询问过存储权限。
+  bool permissionAsked;
 }
 
 /// 配置存储；失败时不抛异常，退回默认值（与原工具一致：读不到就用默认配置）。
@@ -67,6 +80,9 @@ class SettingsStore {
           _ => AppThemeMode.system,
         },
         downloadDir: data[_keyDownloadDir] is String ? data[_keyDownloadDir] as String : null,
+        targetMode: data[_keyTargetMode] is String ? data[_keyTargetMode] as String : null,
+        safTreeUri: data[_keySafTree] is String ? data[_keySafTree] as String : null,
+        permissionAsked: data[_keyPermissionAsked] == true,
       );
     } on Exception {
       return AppSettings();
@@ -82,6 +98,9 @@ class SettingsStore {
       _keyTokenDiff: settings.credentials.diff.toString(),
       _keyTheme: settings.theme.name,
       if (settings.downloadDir != null) _keyDownloadDir: settings.downloadDir,
+      if (settings.targetMode != null) _keyTargetMode: settings.targetMode,
+      if (settings.safTreeUri != null) _keySafTree: settings.safTreeUri,
+      _keyPermissionAsked: settings.permissionAsked,
     };
     await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data));
   }

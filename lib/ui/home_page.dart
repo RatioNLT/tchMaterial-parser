@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -36,6 +37,94 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _urls.addListener(_syncCheckedFromUrls);
     state.addListener(_onStateChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybePromptStorage());
+  }
+
+  /// 首次启动先索要“所有文件访问”；拒绝则退回 Download 或让用户用 SAF 选目录。
+  Future<void> _maybePromptStorage() async {
+    if (!state.needsStoragePrompt) return;
+    final choice = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('选择教材保存位置'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: const <Widget>[
+            Text('默认保存到“文档/Documents/教材下载”。'),
+            SizedBox(height: 8),
+            Text('写入公共文档目录需要「所有文件访问」权限；也可以自己选一个目录，或者改为保存到 Download。',
+                style: TextStyle(fontSize: 12)),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('download'),
+            child: const Text('改用 Download'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('saf'),
+            child: const Text('自己选目录'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop('grant'),
+            child: const Text('去授权'),
+          ),
+        ],
+      ),
+    );
+    switch (choice) {
+      case 'grant':
+        final granted = await state.requestDocumentsAccess();
+        if (!granted && mounted) {
+          _toast('未获得权限，已改为保存到 Download');
+          await state.useDownloadDirectory();
+        }
+      case 'saf':
+        final picked = await state.chooseSafDirectory();
+        if (!picked && mounted) _toast('没有选择目录，已改为保存到 Download');
+        if (!picked) await state.useDownloadDirectory();
+      case 'download':
+        await state.useDownloadDirectory();
+      default:
+        state.dismissStoragePrompt();
+    }
+  }
+
+  /// 手动切换保存位置。
+  Future<void> _changeStorage() async {
+    if (!Platform.isAndroid) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('保存位置'),
+        children: <Widget>[
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop('grant'),
+            child: const Text('申请「所有文件访问」，保存到 Documents'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop('saf'),
+            child: const Text('自己选一个目录（SAF）'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop('download'),
+            child: const Text('保存到 Download'),
+          ),
+        ],
+      ),
+    );
+    switch (choice) {
+      case 'grant':
+        if (!await state.requestDocumentsAccess() && mounted) {
+          _toast('未获得权限，请在系统设置中开启后重试');
+        }
+      case 'saf':
+        if (!await state.chooseSafDirectory() && mounted) _toast('未选择目录');
+      case 'download':
+        await state.useDownloadDirectory();
+    }
   }
 
   @override
@@ -170,7 +259,7 @@ class _HomePageState extends State<HomePage> {
       state.downloads.stopAll();
       return;
     }
-    await state.downloads.start(urls: urls, directory: state.downloadDir, bookmarks: _bookmarks);
+    await state.downloads.start(urls: urls, bookmarks: _bookmarks);
     if (mounted) unawaited(_openDownloads());
   }
 
@@ -507,13 +596,21 @@ class _HomePageState extends State<HomePage> {
           Row(
             children: <Widget>[
               Expanded(
-                child: Text(
-                  '保存到：${state.downloadDir}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: InkWell(
+                  onTap: _changeStorage,
+                  child: Text(
+                    '保存到：${state.downloadDir}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
+              if (Platform.isAndroid)
+                TextButton(
+                  onPressed: _changeStorage,
+                  child: const Text('更改', style: TextStyle(fontSize: 12)),
+                ),
               const SizedBox(width: 8),
               FilledButton.icon(
                 onPressed: _download,

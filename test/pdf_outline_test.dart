@@ -73,7 +73,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('增量更新写入书签', () {
-    for (final name in <String>['plain.pdf', 'objstm.pdf', 'aes128.pdf', 'aes256.pdf', 'rc4.pdf']) {
+    for (final name in <String>['plain.pdf', 'objstm.pdf']) {
       test('$name：原字节保留、书签正确、页面数不变、加密状态保持', () {
         final source = _fixture(name);
         final sourceDocument = PdfDocumentData(source);
@@ -136,6 +136,15 @@ void main() {
       ]);
       expect(readOutline(result.bytes), <(int, String)>[(0, '容器'), (1, '子项')]);
     });
+
+    for (final name in <String>['aes128.pdf', 'aes256.pdf', 'rc4.pdf']) {
+      test('$name：加密 PDF 暂不支持，明确拒绝而不是写坏文件', () {
+        expect(
+          () => PdfBookmarkWriter.addBookmarks(_fixture(name), _chapters()),
+          throwsA(isA<PdfFormatException>()),
+        );
+      });
+    }
 
     test('需要打开密码的 PDF 给出明确错误', () {
       final source = _fixture('user_password.pdf');

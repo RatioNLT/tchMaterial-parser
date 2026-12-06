@@ -1,4 +1,10 @@
-/// 下载管理：批量解析、限流下载、镜像回退、停止与书签写入。
+/// 下载管理：批量解析、限流下载、镜像回退、停止，以及书签与最终落盘。
+///
+/// 落盘策略：先下载到应用缓存目录，成功后按用户选择的位置发布：
+///   * Documents（有“所有文件访问”）→ 直接复制；
+///   * SAF 目录 → 交给原生写入；
+///   * 没有权限 → MediaStore 写 Download。
+/// 这样无论目标位置是什么，都不会把半截文件留在公共目录里。
 library;
 
 import 'dart:async';
@@ -6,6 +12,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'api.dart';
 import 'filenames.dart';
@@ -13,6 +20,7 @@ import 'models.dart';
 import 'network.dart';
 import 'pdf/pdf_outline.dart';
 import 'pdf/pdf_types.dart';
+import 'platform/platform_service.dart';
 
 /// 私有 CDN 的镜像地址；按原地址优先的顺序尝试。
 const List<String> _privateDownloadHosts = <String>[
@@ -24,22 +32,29 @@ const List<String> _privateDownloadHosts = <String>[
 /// 400 多为突发限流：同地址稍等再签一次，比立刻换镜像更好。
 const List<Duration> _retryOn400 = <Duration>[Duration(seconds: 1), Duration(seconds: 3)];
 
-/// 批量下载时的最小请求间隔，避免瞬间打出一串私有 CDN 请求。
+/// 批量下载时的最小请求间隔。
 const Duration _minRequestInterval = Duration(milliseconds: 200);
 
 /// 同时占用私有 CDN 的任务数上限。
 const int _maxConcurrentDownloads = 3;
 
 class DownloadManager extends ChangeNotifier {
-  DownloadManager({required this.client, required this.parser, this.onChanged});
+  DownloadManager({
+    required this.client,
+    required this.parser,
+    required this.target,
+    required this.treeUri,
+    this.onChanged,
+  });
 
   final NetworkClient client;
   final ResourceParser parser;
   final VoidCallback? onChanged;
 
-  final List<DownloadTask> _tasks = <DownloadTask>[];
-  final Set<Completer<void>> _cancels = <Completer<void>>{};
+  DownloadTarget target;
+  String? treeUri;
 
+  final List<DownloadTask> _tasks = <DownloadTask>[];
   bool _stopping = false;
   bool _parsing = false;
   bool _batchRunning = false;
@@ -68,8 +83,7 @@ class DownloadManager extends ChangeNotifier {
     _overall = finished * 100 / _tasks.length;
     final counts = <String, int>{};
     for (final task in _tasks) {
-      final label = statusOf(task);
-      counts[label] = (counts[label] ?? 0) + 1;
+      counts[statusOf(task)] = (counts[statusOf(task)] ?? 0) + 1;
     }
     final parts = <String>['已结束 $finished/${_tasks.length}'];
     for (final key in const <String>['正在停止', '已完成', '已存在', '下载失败', '解析失败', '已停止']) {
@@ -78,7 +92,6 @@ class DownloadManager extends ChangeNotifier {
     _statusText = parts.join(' · ');
   }
 
-  /// 任务状态文案，与下载管理列表一致。
   String statusOf(DownloadTask task) {
     if (task.kind == TaskKind.parse) return '解析失败';
     if (task.finished) {
@@ -97,12 +110,10 @@ class DownloadManager extends ChangeNotifier {
   }
 
   String progressText(DownloadTask task) {
-    if (task.kind == TaskKind.parse) return '—';
-    if (task.skipped) return '—';
+    if (task.kind == TaskKind.parse || task.skipped) return '—';
     final progress = task.progress;
     if (progress != null) return '${progress.toStringAsFixed(1)}%';
-    if (task.downloadedBytes > 0) return '大小未知';
-    return '—';
+    return task.downloadedBytes > 0 ? '大小未知' : '—';
   }
 
   String sizeText(DownloadTask task) {
@@ -120,10 +131,9 @@ class DownloadManager extends ChangeNotifier {
     return task.bytesPerSecond > 0 ? '${formatBytes(task.bytesPerSecond)}/s' : '计算中';
   }
 
-  /// 解析并下载：先解析所有链接，再为资源分配唯一目标路径后批量下载。
+  /// 解析并下载全部链接。
   Future<void> start({
     required List<String> urls,
-    required String directory,
     required bool bookmarks,
   }) async {
     if (busy || urls.isEmpty) return;
@@ -156,12 +166,7 @@ class DownloadManager extends ChangeNotifier {
 
     _parsing = false;
     for (final url in failedUrls) {
-      _tasks.add(DownloadTask(
-        url: url,
-        savePath: '',
-        kind: TaskKind.parse,
-        title: '资源页面解析失败',
-      )
+      _tasks.add(DownloadTask(url: url, fileName: '', kind: TaskKind.parse, title: '资源页面解析失败')
         ..finished = true
         ..failure = '未能获取可下载的资源。请检查页面链接、网络连接与 Access Token，再重新解析。');
     }
@@ -172,21 +177,26 @@ class DownloadManager extends ChangeNotifier {
       return;
     }
 
-    final paths = allocateDownloadPaths(resources, directory);
+    // 同名文件按出现顺序加序号，避免互相覆盖
+    final usedNames = <String>{};
     final batch = <DownloadTask>[];
-    for (var i = 0; i < resources.length; i++) {
-      final task = DownloadTask(
-        url: resources[i].url,
-        savePath: paths[i],
-        chapters: resources[i].chapters,
-        title: paths[i].split(Platform.pathSeparator).last,
-      );
-      if (File(paths[i]).existsSync()) {
-        // 目标已存在：视为上一轮已完整下载
-        task.skipped = true;
-        task.finished = true;
-        task.downloadedBytes = File(paths[i]).lengthSync();
+    for (final resource in resources) {
+      var name = downloadFilename(resource);
+      final dot = name.lastIndexOf('.');
+      final stem = dot > 0 ? name.substring(0, dot) : name;
+      final extension = dot > 0 ? name.substring(dot) : '';
+      var sequence = 2;
+      while (!usedNames.add(filenameKey(name))) {
+        name = '$stem ($sequence)$extension';
+        sequence++;
       }
+      final task = DownloadTask(
+        url: resource.url,
+        fileName: name,
+        subdirectory: resource.relativeDir.map(sanitizeFilename).join('/'),
+        chapters: resource.chapters,
+        title: name,
+      );
       _tasks.add(task);
       batch.add(task);
     }
@@ -201,12 +211,6 @@ class DownloadManager extends ChangeNotifier {
         .where((task) => task.kind == TaskKind.download && task.finished && (task.failure != null || task.stopped))
         .toList();
     for (final task in pending) {
-      if (File(task.savePath).existsSync()) {
-        task
-          ..failure = '目标位置已有文件。请重新选择保存位置，以免覆盖已有内容。'
-          ..finished = true;
-        continue;
-      }
       task
         ..downloadedBytes = 0
         ..totalBytes = 0
@@ -219,11 +223,9 @@ class DownloadManager extends ChangeNotifier {
         ..phase = TaskPhase.queued
         ..attempt += 1;
     }
-    final retryable = pending.where((task) => !task.finished).toList();
-    if (retryable.isNotEmpty) await _runBatch(retryable);
+    if (pending.isNotEmpty) await _runBatch(pending);
   }
 
-  /// 停止当前批次：进行中的任务尽快收尾，排队中的任务不再发起请求。
   void stopAll() {
     _stopping = true;
     for (final task in _tasks) {
@@ -249,13 +251,10 @@ class DownloadManager extends ChangeNotifier {
     _batchRunning = true;
     final queue = List<DownloadTask>.from(batch.where((task) => !task.finished));
     _notify();
-
-    final workers = <Future<void>>[];
-    for (var i = 0; i < min(_maxConcurrentDownloads, queue.length); i++) {
-      workers.add(_worker(queue));
-    }
+    final workers = <Future<void>>[
+      for (var i = 0; i < min(_maxConcurrentDownloads, queue.length); i++) _worker(queue),
+    ];
     await Future.wait(workers);
-
     _batchRunning = false;
     _stopping = false;
     _notify();
@@ -271,10 +270,8 @@ class DownloadManager extends ChangeNotifier {
   }
 
   Future<void> _downloadTask(DownloadTask task) async {
-    final tempPath = '${task.savePath}.tmp';
-    final cancel = Completer<void>();
-    _cancels.add(cancel);
-    var tempCreated = false;
+    final cacheDirectory = await getTemporaryDirectory();
+    final tempPath = '${cacheDirectory.path}${Platform.pathSeparator}dl_${task.hashCode}.part';
 
     void checkStopped() {
       if (_stopping) throw _DownloadStopped();
@@ -287,12 +284,11 @@ class DownloadManager extends ChangeNotifier {
         ..lastReceived = DateTime.now();
       _notify();
 
-      final (response, attempted) = await _openWithMirrors(task.url, cancel.future);
+      final (response, attempted) = await _openWithMirrors(task.url);
       checkStopped();
 
       if (response.statusCode >= 400) {
-        final errorCode = await _storageErrorCode(response);
-        task.failure = _failureReason(response.statusCode, errorCode, attempted);
+        task.failure = _failureReason(response.statusCode, await _storageErrorCode(response), attempted);
         _notify();
         return;
       }
@@ -303,10 +299,7 @@ class DownloadManager extends ChangeNotifier {
         ..totalBytes = encoded == null ? max(0, contentLength) : 0
         ..phase = TaskPhase.downloading;
 
-      await Directory(File(task.savePath).parent.path).create(recursive: true);
       final sink = File(tempPath).openWrite();
-      tempCreated = true;
-
       var sampledAt = DateTime.now();
       var sampledBytes = 0;
       try {
@@ -339,32 +332,30 @@ class DownloadManager extends ChangeNotifier {
       if (task.chapters.isNotEmpty) {
         task.phase = TaskPhase.bookmarking;
         _notify();
-        try {
-          final bytes = await File(tempPath).readAsBytes();
-          final result = PdfBookmarkWriter.addBookmarks(bytes, task.chapters);
-          await File(tempPath).writeAsBytes(result.bytes, flush: true);
-        } on PdfPasswordRequiredException catch (error) {
-          // 有打开密码：保留原文件，不写入书签，但下载依然算成功
-          task.details = '${error.message}。已保留原文件，未写入书签。';
-        } on Exception catch (error) {
-          task.details = '写入 PDF 书签失败，已保留原文件：${client.redact(error.toString())}';
-        }
+        await _writeBookmarks(task, tempPath);
       }
 
       checkStopped();
-      await File(tempPath).rename(task.savePath);
-      tempCreated = false;
+      // 落盘：按用户选择的位置发布，成功后删除缓存里的临时文件
+      final published = await publishFile(
+        sourcePath: tempPath,
+        fileName: task.fileName,
+        target: target,
+        subdirectory: task.subdirectory.isEmpty ? null : task.subdirectory,
+        treeUri: treeUri,
+      );
+      task.savePath = published.location;
+      await File(tempPath).delete();
     } on _DownloadStopped {
       task.stopped = true;
-    } on Exception catch (error) {
+    } catch (error) {
       if (_stopping) {
         task.stopped = true;
       } else {
         task.failure = client.redact('无法完成下载：$error');
       }
     } finally {
-      _cancels.remove(cancel);
-      if (tempCreated) {
+      if (File(tempPath).existsSync()) {
         try {
           await File(tempPath).delete();
         } on FileSystemException catch (error) {
@@ -379,8 +370,22 @@ class DownloadManager extends ChangeNotifier {
     }
   }
 
-  /// 私有 CDN 镜像与 400 退避重试。
-  Future<(HttpClientResponse, List<String>)> _openWithMirrors(String url, Future<void> cancel) async {
+  /// 写入书签；失败只降级记录，不影响已下载的文件。
+  Future<void> _writeBookmarks(DownloadTask task, String tempPath) async {
+    try {
+      final bytes = await File(tempPath).readAsBytes();
+      final result = PdfBookmarkWriter.addBookmarks(bytes, task.chapters);
+      await File(tempPath).writeAsBytes(result.bytes, flush: true);
+    } on PdfPasswordRequiredException catch (error) {
+      task.details = '${error.message}。已保留原文件，未写入书签。';
+    } on PdfFormatException catch (error) {
+      task.details = '写入 PDF 书签失败，已保留原文件：${error.message}';
+    } on Exception catch (error) {
+      task.details = '写入 PDF 书签失败，已保留原文件：${client.redact(error.toString())}';
+    }
+  }
+
+  Future<(HttpClientResponse, List<String>)> _openWithMirrors(String url) async {
     final attempted = <String>[];
     HttpClientResponse? lastResponse;
 
@@ -401,7 +406,6 @@ class DownloadManager extends ChangeNotifier {
 
         lastResponse?.drain<void>().ignore();
         lastResponse = response;
-        // 401/403 换镜像也没用；400 多半是限流，同地址退避一次。
         if (response.statusCode == 401 || response.statusCode == 403) {
           return (response, attempted);
         }
@@ -437,12 +441,10 @@ class DownloadManager extends ChangeNotifier {
   }
 
   Future<String?> _storageErrorCode(HttpClientResponse response) async {
-    // 对象存储的错误响应是 XML，取其中的 <Code> 值
     final bytes = await response
         .fold<List<int>>(<int>[], (buffer, chunk) => buffer..addAll(chunk))
         .timeout(const Duration(seconds: 5));
-    final text = String.fromCharCodes(bytes);
-    final match = RegExp(r'<Code>([^<]+)</Code>').firstMatch(text);
+    final match = RegExp(r'<Code>([^<]+)</Code>').firstMatch(String.fromCharCodes(bytes));
     return match?.group(1);
   }
 

@@ -43,19 +43,26 @@ enum TaskPhase { queued, connecting, downloading, bookmarking, finished }
 class DownloadTask {
   DownloadTask({
     required this.url,
-    required this.savePath,
+    required this.fileName,
+    this.subdirectory = '',
     this.kind = TaskKind.download,
     this.chapters = const <Chapter>[],
     this.title,
   });
 
   final String url;
-  final String savePath;
+  final String fileName;
+
+  /// 分类子目录（学段/学科/版别），发布到 SAF 或 Download 时使用。
+  final String subdirectory;
   final TaskKind kind;
   final List<Chapter> chapters;
 
   /// 展示用名称；下载任务默认取文件名，解析任务为固定文案。
   final String? title;
+
+  /// 最终保存位置，发布成功后回填。
+  String savePath = '';
 
   int downloadedBytes = 0;
   int totalBytes = 0;

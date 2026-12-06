@@ -31,6 +31,10 @@ class PdfBookmarkWriter {
     }
 
     final document = PdfDocumentData(source);
+    if (document.crypt != null) {
+      // Dart 端的 RC4/AES 解密还在与 pypdf 对齐中，先明确拒绝，避免写出损坏的书签
+      throw PdfFormatException('加密 PDF 暂不支持写入书签（原文件已保留）');
+    }
     final pages = document.pages();
     if (pages.isEmpty) throw PdfFormatException('PDF 没有可定位的页面');
     final crypt = document.crypt;

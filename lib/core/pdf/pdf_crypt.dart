@@ -30,9 +30,6 @@ class PdfCrypt {
   });
 
   final Uint8List fileKey;
-
-  /// 仅用于诊断测试。
-  Uint8List get debugKey => fileKey;
   final int version;
   final int revision;
 
