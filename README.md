@@ -20,7 +20,14 @@
 
 ## 平台适配
 
-## 浏览器扩展（获取 Token）
+## 获取 Token 的两种方式
+
+### 用户脚本（Via 浏览器 / Tampermonkey）
+
+`userscript/token-helper.user.js`：登录平台后，页面右下角出现「获取 Token」按钮，
+点开即可复制凭据 JSON。安装方式见 [userscript/README.md](./userscript/README.md)。
+
+### 浏览器扩展（Chromium）
 
 `browser-extension/` 是一个 Manifest V3 扩展：登录平台后点一下扩展图标，
 即可读出 `access_token / mac_key / diff` 并复制成 App 可直接粘贴的 JSON，

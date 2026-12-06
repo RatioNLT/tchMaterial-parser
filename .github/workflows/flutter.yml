@@ -155,12 +155,17 @@ jobs:
         run: |
           python3 -c "import json; json.load(open('browser-extension/manifest.json'))"
           node --check browser-extension/popup.js
-      - name: Zip extension
+          node --check userscript/token-helper.user.js
+      - name: Zip extension and userscript
         run: |
           cd browser-extension
           zip -r "$GITHUB_WORKSPACE/token-extension.zip" . -x "*.DS_Store"
-          ls -lh "$GITHUB_WORKSPACE/token-extension.zip"
+          cd .. && cp userscript/token-helper.user.js "$GITHUB_WORKSPACE/" || true
+          cp userscript/token-helper.user.js token-extension/ 2>/dev/null || true
+          ls -lh "$GITHUB_WORKSPACE/token-extension.zip" "$GITHUB_WORKSPACE/token-helper.user.js"
       - uses: actions/upload-artifact@v4
         with:
-          name: browser-extension
-          path: token-extension.zip
+          name: token-helpers
+          path: |
+            token-extension.zip
+            token-helper.user.js
