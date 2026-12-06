@@ -236,7 +236,7 @@ Uint8List _aesCbcDecryptRaw(List<int> key, List<int> data) {
   var previous = Uint8List(16);
   final block = Uint8List(16);
   for (var offset = 0; offset < data.length; offset += 16) {
-    engine.processBlock(data, offset, block, 0); // D(C)
+    engine.processBlock(Uint8List.fromList(data), offset, block, 0); // D(C)
     for (var i = 0; i < 16; i++) {
       out[offset + i] = block[i] ^ previous[i];
     }

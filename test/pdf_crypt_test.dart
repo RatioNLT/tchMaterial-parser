@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tchmaterial_parser/core/pdf/pdf_crypt.dart';
 import 'package:tchmaterial_parser/core/pdf/pdf_document.dart';
+import 'package:tchmaterial_parser/core/pdf/pdf_types.dart';
 
 Uint8List _fixture(String name) => File('test/fixtures/$name').readAsBytesSync();
 
