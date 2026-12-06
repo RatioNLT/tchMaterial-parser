@@ -446,7 +446,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildEditorPane() {
-    final running = state.downloads.busy;
+
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Column(

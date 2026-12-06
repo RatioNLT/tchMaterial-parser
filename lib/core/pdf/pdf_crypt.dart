@@ -4,7 +4,6 @@
 /// 因此增量更新时可以用原密钥加密新增的字符串，owner 密码保护不受影响。
 library;
 
-import 'dart:convert' show latin1;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';

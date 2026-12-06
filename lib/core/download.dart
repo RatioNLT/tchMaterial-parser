@@ -12,7 +12,6 @@ import 'filenames.dart';
 import 'models.dart';
 import 'network.dart';
 import 'pdf/pdf_outline.dart';
-import 'auth.dart';
 
 /// 私有 CDN 的镜像地址；按原地址优先的顺序尝试。
 const List<String> _privateDownloadHosts = <String>[

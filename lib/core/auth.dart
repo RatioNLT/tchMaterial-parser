@@ -113,7 +113,7 @@ TokenCredentials parseTokenInput(String raw) {
     throw TokenInputError('登录凭据必须是包含 access_token、mac_key、diff 的 JSON 对象。');
   }
 
-  final map = data as Map<String, dynamic>;
+  final map = data;
   final missing = _requiredFields.where((field) => !map.containsKey(field)).toList();
   if (missing.isNotEmpty) {
     throw TokenInputError('登录凭据缺少字段：${missing.join('、')}。必须包含 access_token、mac_key、diff 三项。');

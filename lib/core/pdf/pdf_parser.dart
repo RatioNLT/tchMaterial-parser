@@ -37,8 +37,8 @@ class PdfLexerException implements Exception {
   String toString() => message;
 }
 
-class _Token {
-  const _Token(this.kind, [this.value]);
+class PdfToken {
+  const PdfToken(this.kind, [this.value]);
 
   final String kind;
   final Object? value;
@@ -66,7 +66,7 @@ class PdfLexer {
     }
   }
 
-  _Token? peekToken() {
+  PdfToken? peekToken() {
     final saved = position;
     try {
       return _nextToken();
@@ -79,30 +79,30 @@ class PdfLexer {
     }
   }
 
-  _Token _nextToken() {
+  PdfToken _nextToken() {
     skipWhitespace();
     if (position >= data.length) throw PdfLexerException('意外的文件结尾');
     final byte = data[position];
 
-    if (byte == 0x28) return _Token('string', _readLiteralString());
+    if (byte == 0x28) return PdfToken('string', _readLiteralString());
     if (byte == 0x3C) {
       if (position + 1 < data.length && data[position + 1] == 0x3C) {
         position += 2;
-        return const _Token('<<');
+        return const PdfToken('<<');
       }
-      return _Token('string', _readHexString());
+      return PdfToken('string', _readHexString());
     }
     if (byte == 0x3E && position + 1 < data.length && data[position + 1] == 0x3E) {
       position += 2;
-      return const _Token('>>');
+      return const PdfToken('>>');
     }
     if (byte == 0x5B) {
       position++;
-      return const _Token('[');
+      return const PdfToken('[');
     }
     if (byte == 0x5D) {
       position++;
-      return const _Token(']');
+      return const PdfToken(']');
     }
     if (byte == 0x2F) {
       position++;
@@ -112,7 +112,7 @@ class PdfLexer {
           !_isDelimiter(data[position])) {
         position++;
       }
-      return _Token('name', PdfName(_decodeName(data.sublist(start, position))));
+      return PdfToken('name', PdfName(_decodeName(data.sublist(start, position))));
     }
     if (byte == 0x2B || byte == 0x2D || byte == 0x2E || (byte >= 0x30 && byte <= 0x39)) {
       final start = position;
@@ -125,9 +125,9 @@ class PdfLexer {
       }
       final text = latin1Decode(data.sublist(start, position));
       final asInt = int.tryParse(text);
-      if (asInt != null) return _Token('number', asInt);
+      if (asInt != null) return PdfToken('number', asInt);
       final asDouble = double.tryParse(text);
-      if (asDouble != null) return _Token('number', asDouble);
+      if (asDouble != null) return PdfToken('number', asDouble);
       throw PdfLexerException('非法数字：$text');
     }
 
@@ -136,7 +136,7 @@ class PdfLexer {
       position++;
     }
     if (start == position) throw PdfLexerException('偏移 $position 处出现无法识别的字节');
-    return _Token('keyword', latin1Decode(data.sublist(start, position)));
+    return PdfToken('keyword', latin1Decode(data.sublist(start, position)));
   }
 
   Uint8List _readLiteralString() {
@@ -244,7 +244,7 @@ class PdfLexer {
     return _valueFromToken(token, resolveLength);
   }
 
-  Object? _valueFromToken(_Token token, int? Function(PdfRef ref)? resolveLength) {
+  Object? _valueFromToken(PdfToken token, int? Function(PdfRef ref)? resolveLength) {
     switch (token.kind) {
       case 'string':
         return token.value;
