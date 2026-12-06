@@ -25,79 +25,6 @@ ANDROIDX_CORE = "androidx.core:core:1.13.1"
 # 发布签名的默认别名；密钥材料只从环境变量读取，不落仓库
 DEFAULT_KEY_ALIAS = "tchmaterial"
 
-SIGN_FLAGS_KTS = [
-    "                enableV1Signing = true",
-    "                enableV2Signing = true",
-    "                enableV3Signing = true",
-    "                enableV4Signing = false",
-    '                println("[signing] 使用正式密钥: $keystorePath")',
-]
-
-SIGN_FLAGS_GROOVY = [
-    "                enableV1Signing true",
-    "                enableV2Signing true",
-    "                enableV3Signing true",
-    "                enableV4Signing false",
-    '                println "[signing] 使用正式密钥: ${keystorePath}"',
-]
-
-KOTLIN_SIGNING = "\n".join([
-    "",
-    "    signingConfigs {",
-    '        create("release") {',
-    '            val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")',
-    "            if (keystorePath != null && file(keystorePath).exists()) {",
-    "                storeFile = file(keystorePath)",
-    '                storePassword = System.getenv("ANDROID_STORE_PASSWORD")',
-    f'                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "{DEFAULT_KEY_ALIAS}"',
-    '                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")',
-    *SIGN_FLAGS_KTS,
-    "            } else {",
-    '                println("[signing] 未提供密钥，使用 debug 签名")',
-    "            }",
-    "        }",
-    "    }",
-    "",
-])
-
-KOTLIN_RELEASE_CONFIG = "\n".join([
-    '            signingConfig =',
-    '                if (System.getenv("ANDROID_KEYSTORE_PATH") != null) {',
-    '                    signingConfigs.getByName("release")',
-    "                } else {",
-    '                    signingConfigs.getByName("debug")',
-    "                }",
-])
-
-GROOVY_SIGNING = "\n".join([
-    "",
-    "    signingConfigs {",
-    "        release {",
-    '            def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")',
-    "            if (keystorePath != null && file(keystorePath).exists()) {",
-    "                storeFile file(keystorePath)",
-    '                storePassword System.getenv("ANDROID_STORE_PASSWORD")',
-    f'                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "{DEFAULT_KEY_ALIAS}"',
-    '                keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
-    *SIGN_FLAGS_GROOVY,
-    "            } else {",
-    '                println "[signing] 未提供密钥，使用 debug 签名"',
-    "            }",
-    "        }",
-    "    }",
-    "",
-])
-
-# Groovy 不适合写三元表达式（容易被解析成两条语句），用显式 if 块
-GROOVY_RELEASE_CONFIG = "\n".join([
-    '            if (System.getenv("ANDROID_KEYSTORE_PATH") != null) {',
-    "                signingConfig signingConfigs.release",
-    "            } else {",
-    "                signingConfig signingConfigs.debug",
-    "            }",
-])
-
-
 def copy_overlay() -> None:
     """只覆盖当前平台已生成的目录，桌面端单独构建时不碰 android/。"""
     for source in OVERLAY.rglob("*"):
@@ -158,38 +85,6 @@ def patch_android_namespace() -> None:
         return
 
 
-def patch_android_signing() -> None:
-    """注入 release 签名配置：有 keystore 就用它，没有就回退 debug 签名。"""
-    for path in _gradle_files():
-        if not path.exists():
-            continue
-        text = path.read_text(encoding="utf-8")
-        # 用环境变量名判断是否已注入，避免和脚手架自带的 signingConfigs.getByName("debug") 混淆
-        if "ANDROID_KEYSTORE_PATH" in text:
-            return
-
-        if path.suffix == ".kts":
-            text = text.replace("    buildTypes {", KOTLIN_SIGNING + "    buildTypes {", 1)
-            text = re.sub(
-                r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
-                KOTLIN_RELEASE_CONFIG,
-                text,
-                count=1,
-            )
-        else:
-            text = text.replace("    buildTypes {", GROOVY_SIGNING + "    buildTypes {", 1)
-            text = re.sub(
-                r"signingConfig\s+signingConfigs\.debug",
-                GROOVY_RELEASE_CONFIG,
-                text,
-                count=1,
-            )
-        path.write_text(text, encoding="utf-8")
-        print(f"patched: {path.relative_to(ROOT)} (signing, alias={DEFAULT_KEY_ALIAS})")
-        return
-    print("warning: 未找到 android/app/build.gradle，跳过签名配置", file=sys.stderr)
-
-
 def patch_windows_title() -> None:
     """Windows 窗口标题默认取自工程名，改成可读的应用名。"""
     path = ROOT / "windows" / "runner" / "main.cpp"
@@ -211,7 +106,6 @@ def main() -> int:
         copy_overlay()
         patch_android_gradle()
         patch_android_namespace()
-        patch_android_signing()
     else:
         print("skip: 当前构建未包含 android 平台")
     if (ROOT / "windows").exists():
