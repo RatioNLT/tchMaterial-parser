@@ -100,6 +100,26 @@ void main() {
       });
     }
 
+    test('保留平台自带书签，并把新书签接在后面', () {
+      final source = _fixture('with_bookmarks.pdf');
+      final before = readOutline(source);
+      expect(before.map((entry) => entry.$2).toList(),
+          <String>['平台自带 第一章', '平台自带 1.1', '平台自带 第二章']);
+
+      final output = PdfBookmarkWriter.addBookmarks(source, <Chapter>[
+        Chapter(title: '新增目录', pageIndex: 4),
+      ]).bytes;
+
+      final after = readOutline(output);
+      expect(after.map((entry) => entry.$2).toList(), <String>[
+        '平台自带 第一章',
+        '平台自带 1.1',
+        '平台自带 第二章',
+        '新增目录',
+      ]);
+      expect(output.sublist(0, source.length), equals(source));
+    });
+
     test('没有章节时原样返回', () {
       final source = _fixture('plain.pdf');
       final result = PdfBookmarkWriter.addBookmarks(source, const <Chapter>[]);

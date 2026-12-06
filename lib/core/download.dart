@@ -12,6 +12,7 @@ import 'filenames.dart';
 import 'models.dart';
 import 'network.dart';
 import 'pdf/pdf_outline.dart';
+import 'pdf/pdf_types.dart';
 
 /// 私有 CDN 的镜像地址；按原地址优先的顺序尝试。
 const List<String> _privateDownloadHosts = <String>[
@@ -342,8 +343,11 @@ class DownloadManager extends ChangeNotifier {
           final bytes = await File(tempPath).readAsBytes();
           final result = PdfBookmarkWriter.addBookmarks(bytes, task.chapters);
           await File(tempPath).writeAsBytes(result.bytes, flush: true);
+        } on PdfPasswordRequiredException catch (error) {
+          // 有打开密码：保留原文件，不写入书签，但下载依然算成功
+          task.details = '${error.message}。已保留原文件，未写入书签。';
         } on Exception catch (error) {
-          throw Exception('写入 PDF 书签失败：${error.toString()}');
+          task.details = '写入 PDF 书签失败，已保留原文件：${client.redact(error.toString())}';
         }
       }
 
