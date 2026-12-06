@@ -72,7 +72,7 @@ Future<void> showTokenDialog(BuildContext context, AppState state) async {
               childrenPadding: const EdgeInsets.only(bottom: 8),
               children: <Widget>[
                 _step(context, '1', '登录平台',
-                    '在浏览器打开 $ _loginUrl 并使用平台账号登录。'),
+                    '在浏览器打开 $_loginUrl 并使用平台账号登录。'),
                 _step(context, '2', '打开控制台',
                     '按 F12 或 Ctrl+Shift+I，切换到“控制台（Console）”。'),
                 _step(context, '3', '运行脚本',

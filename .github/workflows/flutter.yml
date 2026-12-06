@@ -23,6 +23,7 @@ jobs:
       - name: Generate platform scaffolding
         run: |
           flutter create --platforms=android,linux,windows --org com.rationlt --project-name tchmaterial_parser .
+          rm -f test/widget_test.dart
           python3 tool/platform/apply.py
       - run: flutter pub get
       - name: Analyze
@@ -48,6 +49,7 @@ jobs:
       - name: Generate platform scaffolding
         run: |
           flutter create --platforms=android --org com.rationlt --project-name tchmaterial_parser .
+          rm -f test/widget_test.dart
           python3 tool/platform/apply.py
       - run: flutter pub get
       # 未配置签名时使用 debug 签名，便于直接安装验证
@@ -89,6 +91,7 @@ jobs:
       - name: Generate platform scaffolding
         run: |
           flutter create --platforms=linux --org com.rationlt --project-name tchmaterial_parser .
+          rm -f test/widget_test.dart
           python3 tool/platform/apply.py
       - run: flutter pub get
       - name: Build Linux bundle
@@ -117,6 +120,7 @@ jobs:
       - name: Generate platform scaffolding
         run: |
           flutter create --platforms=windows --org com.rationlt --project-name tchmaterial_parser .
+          if (Test-Path test/widget_test.dart) { Remove-Item test/widget_test.dart }
           python tool/platform/apply.py
       - run: flutter pub get
       - name: Build Windows

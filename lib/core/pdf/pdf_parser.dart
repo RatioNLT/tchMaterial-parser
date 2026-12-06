@@ -339,7 +339,7 @@ Uint8List inflateStream(Map<String, Object?> dictionary, Uint8List raw) {
     switch (name) {
       case 'FlateDecode':
       case 'Fl':
-        data = Uint8List.fromList(const ZLibCodec().decode(data));
+        data = Uint8List.fromList(ZLibCodec().decode(data));
       case 'ASCIIHexDecode':
       case 'AHx':
         data = _asciiHexDecode(data);
