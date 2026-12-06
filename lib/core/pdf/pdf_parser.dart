@@ -339,7 +339,12 @@ Uint8List inflateStream(Map<String, Object?> dictionary, Uint8List raw) {
     switch (name) {
       case 'FlateDecode':
       case 'Fl':
-        data = Uint8List.fromList(ZLibCodec().decode(data));
+        try {
+          data = Uint8List.fromList(ZLibCodec().decode(data));
+        } on FormatException catch (error) {
+          // 加密未正确解开或数据损坏时，zlib 会直接抛 FormatException
+          throw PdfFormatException('对象流解压失败：${error.message}');
+        }
       case 'ASCIIHexDecode':
       case 'AHx':
         data = _asciiHexDecode(data);
