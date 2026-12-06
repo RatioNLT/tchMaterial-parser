@@ -206,6 +206,13 @@ jobs:
           if (Test-Path test/widget_test.dart) { Remove-Item test/widget_test.dart }
           python tool/platform/apply.py
       - run: flutter pub get
+      - name: Verify Windows icon source
+        shell: pwsh
+        run: |
+          $ico = "windows/runner/resources/app_icon.ico"
+          Get-Item $ico | Select-Object Name, Length
+          (Get-FileHash $ico -Algorithm SHA256).Hash
+          Select-String -Path "windows/runner/Runner.rc" -Pattern "app_icon.ico"
       - name: Build Windows
         run: flutter build windows --release --obfuscate --split-debug-info=build/symbols
       - name: Pack

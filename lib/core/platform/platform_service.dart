@@ -1,4 +1,3 @@
-import 'package:file_selector/file_selector.dart';
 /// 平台差异：下载目录策略、SAF 目录选择、写出文件与调用系统打开。
 ///
 /// Android 的策略（按用户要求）：
@@ -10,6 +9,7 @@ library;
 
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 

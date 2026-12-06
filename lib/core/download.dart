@@ -344,7 +344,7 @@ class DownloadManager extends ChangeNotifier {
         sourcePath: tempPath,
         fileName: task.fileName,
         target: target,
-        directory: documentsDir.isEmpty ? null : documentsDir,
+        directoryOverride: documentsDir.isEmpty ? null : documentsDir,
         subdirectory: task.subdirectory.isEmpty ? null : task.subdirectory,
         treeUri: treeUri,
       );
