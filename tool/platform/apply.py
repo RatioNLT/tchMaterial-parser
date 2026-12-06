@@ -22,6 +22,55 @@ OVERLAY = ROOT / "tool" / "platform"
 APPLICATION_ID = "com.rationlt.tchmaterial_parser"
 ANDROIDX_CORE = "androidx.core:core:1.13.1"
 
+# 发布签名的默认别名；密钥材料只从环境变量读取，不落仓库
+DEFAULT_KEY_ALIAS = "tchmaterial"
+
+KOTLIN_SIGNING = "\n".join([
+    "",
+    "    signingConfigs {",
+    '        create("release") {',
+    '            val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")',
+    "            if (keystorePath != null && file(keystorePath).exists()) {",
+    "                storeFile = file(keystorePath)",
+    '                storePassword = System.getenv("ANDROID_STORE_PASSWORD")',
+    f'                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "{DEFAULT_KEY_ALIAS}"',
+    '                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")',
+    "            }",
+    "        }",
+    "    }",
+    "",
+])
+
+KOTLIN_RELEASE_CONFIG = "\n".join([
+    '            signingConfig =',
+    '                if (System.getenv("ANDROID_KEYSTORE_PATH") != null) {',
+    '                    signingConfigs.getByName("release")',
+    "                } else {",
+    '                    signingConfigs.getByName("debug")',
+    "                }",
+])
+
+GROOVY_SIGNING = "\n".join([
+    "",
+    "    signingConfigs {",
+    "        release {",
+    '            def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")',
+    "            if (keystorePath != null && file(keystorePath).exists()) {",
+    "                storeFile file(keystorePath)",
+    '                storePassword System.getenv("ANDROID_STORE_PASSWORD")',
+    f'                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "{DEFAULT_KEY_ALIAS}"',
+    '                keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+    "            }",
+    "        }",
+    "    }",
+    "",
+])
+
+GROOVY_RELEASE_CONFIG = (
+    '            signingConfig System.getenv("ANDROID_KEYSTORE_PATH") != null'
+    " ? signingConfigs.release : signingConfigs.debug"
+)
+
 
 def copy_overlay() -> None:
     """只覆盖当前平台已生成的目录，桌面端单独构建时不碰 android/。"""
@@ -29,11 +78,11 @@ def copy_overlay() -> None:
         if source.is_dir():
             continue
         relative = source.relative_to(OVERLAY)
-        # 只要求平台根目录存在（由 flutter create 生成）；子目录按需创建，
-        # 因为 flutter create 不会生成 res/xml 这类自定义目录。
         platform_root = relative.parts[0] if relative.parts else ""
         if platform_root not in ("android", "linux", "windows", "macos"):
             continue
+        # 只要求平台根目录存在（由 flutter create 生成）；
+        # 子目录按需创建，因为 flutter create 不会生成 res/xml 这类自定义目录。
         if not (ROOT / platform_root).exists():
             continue
         target = ROOT / relative
@@ -42,41 +91,35 @@ def copy_overlay() -> None:
         print(f"overlay: {relative}")
 
 
-def patch_android_gradle() -> None:
-    candidates = [
+def _gradle_files() -> list[pathlib.Path]:
+    return [
         ROOT / "android" / "app" / "build.gradle.kts",
         ROOT / "android" / "app" / "build.gradle",
     ]
-    for path in candidates:
+
+
+def patch_android_gradle() -> None:
+    for path in _gradle_files():
         if not path.exists():
             continue
         text = path.read_text(encoding="utf-8")
-        if ANDROIDX_CORE in text:
-            return
-        if path.suffix == ".kts":
-            text = text.replace(
-                "dependencies {",
-                f'dependencies {{\n    implementation("{ANDROIDX_CORE}")',
-                1,
-            )
-        else:
-            text = text.replace(
-                "dependencies {",
-                f"dependencies {{\n    implementation '{ANDROIDX_CORE}'",
-                1,
-            )
-        # minSdk 至少 23，FileProvider 与 Dart 的 null safety 都要求足够新的平台
-        text = re.sub(r"minSdk(?:Version)?\s*=\s*flutter\.minSdkVersion", "minSdk = 23", text)
-        text = re.sub(r"minSdk(?:Version)?\s+flutter\.minSdkVersion", "minSdk 23", text)
-        path.write_text(text, encoding="utf-8")
-        print(f"patched: {path.relative_to(ROOT)}")
+        if ANDROIDX_CORE not in text:
+            if path.suffix == ".kts":
+                text = text.replace("dependencies {", f'dependencies {{\n    implementation("{ANDROIDX_CORE}")', 1)
+            else:
+                text = text.replace("dependencies {", f"dependencies {{\n    implementation '{ANDROIDX_CORE}'", 1)
+            # minSdk 至少 23，FileProvider 与 Dart 的 null safety 都要求足够新的平台
+            text = re.sub(r"minSdk(?:Version)?\s*=\s*flutter\.minSdkVersion", "minSdk = 23", text)
+            text = re.sub(r"minSdk(?:Version)?\s+flutter\.minSdkVersion", "minSdk 23", text)
+            path.write_text(text, encoding="utf-8")
+        print(f"patched: {path.relative_to(ROOT)} (dependencies)")
         return
     print("warning: 未找到 android/app/build.gradle(.kts)", file=sys.stderr)
 
 
 def patch_android_namespace() -> None:
     """确保 namespace / applicationId 与 MainActivity 的包名一致。"""
-    for path in (ROOT / "android" / "app" / "build.gradle.kts", ROOT / "android" / "app" / "build.gradle"):
+    for path in _gradle_files():
         if not path.exists():
             continue
         text = path.read_text(encoding="utf-8")
@@ -87,6 +130,31 @@ def patch_android_namespace() -> None:
         path.write_text(text, encoding="utf-8")
         print(f"namespace: {path.relative_to(ROOT)}")
         return
+
+
+def patch_android_signing() -> None:
+    """注入 release 签名配置：有 keystore 就用它，没有就回退 debug 签名。"""
+    for path in _gradle_files():
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
+        # 用环境变量名判断是否已注入，避免和脚手架自带的 signingConfigs.getByName("debug") 混淆
+        if "ANDROID_KEYSTORE_PATH" in text:
+            return
+
+        if path.suffix == ".kts":
+            text = text.replace("    buildTypes {", KOTLIN_SIGNING + "    buildTypes {", 1)
+            text = text.replace(
+                '            signingConfig = signingConfigs.getByName("debug")',
+                KOTLIN_RELEASE_CONFIG,
+            )
+        else:
+            text = text.replace("    buildTypes {", GROOVY_SIGNING + "    buildTypes {", 1)
+            text = text.replace("signingConfig signingConfigs.debug", GROOVY_RELEASE_CONFIG)
+        path.write_text(text, encoding="utf-8")
+        print(f"patched: {path.relative_to(ROOT)} (signing, alias={DEFAULT_KEY_ALIAS})")
+        return
+    print("warning: 未找到 android/app/build.gradle，跳过签名配置", file=sys.stderr)
 
 
 def patch_windows_title() -> None:
@@ -110,10 +178,11 @@ def main() -> int:
         copy_overlay()
         patch_android_gradle()
         patch_android_namespace()
-    if (ROOT / "windows").exists():
-        patch_windows_title()
+        patch_android_signing()
     else:
         print("skip: 当前构建未包含 android 平台")
+    if (ROOT / "windows").exists():
+        patch_windows_title()
     return 0
 
 

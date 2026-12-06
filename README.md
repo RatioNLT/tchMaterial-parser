@@ -83,6 +83,34 @@ flutter test
 `test/fixtures/` 下的 PDF 覆盖：普通文件、对象流（`/ObjStm`）、RC4-128、AES-128、AES-256，
 以及一个需要打开密码的文件（应明确报错）。样本由 pypdf / qpdf 生成，作为实现的对照基准。
 
+## Android 签名
+
+发布版需要自己的密钥库。**密钥别名固定为 `tchmaterial`**，密钥材料只放在 GitHub Secrets，
+构建时临时解码、构建后删除。
+
+```bash
+# 在任一台装了 JDK 的电脑上生成（一次即可，务必备份）
+keytool -genkeypair -v -storetype PKCS12 -keystore release.jks \
+  -alias tchmaterial -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 release.jks     # macOS: base64 -i release.jks
+```
+
+在仓库 Settings → Secrets and variables → Actions 中添加：
+
+| Secret | 值 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | 上面 base64 的整段输出 |
+| `ANDROID_STORE_PASSWORD` | keystore 口令 |
+| `ANDROID_KEY_ALIAS` | `tchmaterial` |
+| `ANDROID_KEY_PASSWORD` | 密钥口令 |
+
+注意事项：
+
+- **同一把 key 必须永久保存**：换 key 后无法覆盖安装，只能卸载重装；APK 签名密钥无法轮换。
+- 有效期建议 25 年以上；算法用 RSA 2048，兼容性最好。
+- 未配置 Secret 时 CI 会用 debug 签名，方便自测，但**不能用于长期分发**。
+- `versionCode`（`pubspec.yaml` 里 `version: x.y.z+N` 的 `N`）必须递增，否则覆盖安装会被拒。
+
 ## 构建
 
 `.github/workflows/flutter.yml` 会在 push 时执行：`flutter analyze` → `flutter test` →
