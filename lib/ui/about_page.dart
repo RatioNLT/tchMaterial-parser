@@ -55,7 +55,7 @@ class AboutPage extends StatelessWidget {
             children: const <String>[],
             extra: <Widget>[
               _copyTile(context, '项目地址', _projectUrl),
-              _copyTile(context, 'MIT 许可证', _licenseUrl),
+              _copyTile(context, 'GPL-3.0 许可证', _licenseUrl),
             ],
           ),
           const _Section(
@@ -65,7 +65,8 @@ class AboutPage extends StatelessWidget {
               '本项目不对相关平台资源主张任何权利；相关资源的著作权及其他合法权利归资源提供者或其他相关权利人所有。',
               '用户应在法律法规、平台规则及权利人授权允许的范围内，将相关资源用于个人学习与教学参考。',
               '本项目为非官方第三方项目，与国家中小学智慧教育平台及其主管、运营单位不存在隶属、授权、认可或合作关系。',
-              '本软件代码采用 MIT 许可证开源；PDF 书签实现参考并移植了 pypdf（BSD-3-Clause）的加密与对象处理逻辑。',
+              '本软件以 GNU General Public License v3.0 or later 开源；分发修改版时须同样以 GPL 开源。',
+              'PDF 书签实现借鉴了 pypdf（BSD-3-Clause）的算法思路，代码为 Dart 重写。',
             ],
           ),
         ],

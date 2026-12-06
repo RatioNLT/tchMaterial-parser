@@ -91,8 +91,13 @@ flutter test
 
 ## 许可证
 
-MIT。PDF 实现参考了 [pypdf](https://github.com/py-pdf/pypdf)（BSD-3-Clause），
+**GNU General Public License v3.0 or later**（GPL-3.0-or-later）。
+
+本仓库是 **完全重写** 的实现（未复制上游 Python 代码），因此许可证可独立选择；
+上游 `tchMaterial-parser`（MIT）与 pypdf（BSD-3-Clause）均为 GPL 兼容许可，
 详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+
+在遵守 GPL-3.0 的前提下，你可以自由使用、修改与再分发；分发修改版时必须同样以 GPL 开源。
 
 ## 声明
 
