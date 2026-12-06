@@ -12,3 +12,11 @@ build/
 /macos/
 /web/
 /windows/
+
+handoff/
+
+*.jks
+
+*.keystore
+
+*.jks.b64
