@@ -84,7 +84,7 @@ class ResourceParser {
       var format = 'pdf';
       String? resourceUrl;
 
-      final audio = _selectAudioPlayback(resource['ti_items']);
+      final audio = _selectAudioPlayback(_asList(resource['ti_items']));
       if (audio != null) {
         resourceUrl = audio.$1;
         format = audio.$2;
