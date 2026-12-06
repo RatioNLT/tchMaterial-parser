@@ -198,6 +198,7 @@ class PdfDocumentData {
   }
 
   void _findTrailer() {
+    // 增量更新会在文件尾部追加新的 trailer；取最后一个带 /Root 的才对应最新目录。
     var index = 0;
     while (true) {
       final trailerIndex = _indexOf(_ascii('trailer'), index);
@@ -207,17 +208,17 @@ class PdfDocumentData {
       try {
         final value = lexer.readObject();
         if (value is Map<String, Object?>) {
-          _trailer = value;
           final root = value['Root'];
           if (root is PdfRef) {
+            _trailer = value;
             rootRef = root;
-            return;
           }
         }
       } on Exception {
         continue;
       }
     }
+    if (rootRef != null) return;
     // 交叉引用流里也带 /Root
     for (final number in slices.keys) {
       final value = _parseUncached(number);
@@ -369,7 +370,7 @@ class PdfDocumentData {
       final type = value.dictionary['Type'];
       if (type is! PdfName || type.value != 'ObjStm') continue;
 
-      final body = inflateStream(value.dictionary, value.raw);
+      final body = _inflateTolerant(value.dictionary, value.raw);
       final first = value.dictionary['First'];
       final count = value.dictionary['N'];
       if (first is! int || count is! int || first < 0 || first > body.length) {
@@ -389,6 +390,26 @@ class PdfDocumentData {
         _members[objectNumber] = lexer.readObject();
       }
     }
+  }
+
+  /// 对象流解压：切片边界常常多出换行或空白，逐个候选重试，避免整份文件被判损坏。
+  Uint8List _inflateTolerant(Map<String, Object?> dictionary, Uint8List raw) {
+    var start = 0;
+    var end = raw.length;
+    while (start < end && (raw[start] == 0x0A || raw[start] == 0x0D || raw[start] == 0x20)) {
+      start++;
+    }
+    for (var trimTail = 0; trimTail <= 4; trimTail++) {
+      if (end - trimTail <= start) break;
+      final candidate = Uint8List.sublistView(raw, start, end - trimTail);
+      try {
+        return inflateStream(dictionary, candidate);
+      } on Exception {
+        continue;
+      }
+    }
+    // 最后再试一次原始切片，让错误信息指向真实原因
+    return inflateStream(dictionary, raw);
   }
 
   // ------------------------------------------------------------------ 字节搜索

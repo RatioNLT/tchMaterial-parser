@@ -85,7 +85,7 @@ class PdfBookmarkWriter {
       return encryptBytes(data, number);
     }
 
-    void emit(_Node node, PdfRef parent) {
+    void emit(_Node node, PdfRef parent, {PdfRef? previous, PdfRef? next}) {
       final action = node.action;
       if (action != null) {
         final pageRef = pages[node.page! - 1];
@@ -100,18 +100,32 @@ class PdfBookmarkWriter {
         'Count': node.children.length,
       };
       if (action != null) item['A'] = PdfRef(action, 0);
+      if (previous != null) item['Prev'] = previous;
+      if (next != null) item['Next'] = next;
       if (node.children.isNotEmpty) {
         item['First'] = PdfRef(node.children.first.item, 0);
         item['Last'] = PdfRef(node.children.last.item, 0);
       }
       appended.add((node.item, item));
-      for (final child in node.children) {
-        emit(child, PdfRef(node.item, 0));
+      // 兄弟节点必须串成双向链表，阅读器才会显示全部书签
+      final siblings = node.children;
+      for (var i = 0; i < siblings.length; i++) {
+        emit(
+          siblings[i],
+          PdfRef(node.item, 0),
+          previous: i > 0 ? PdfRef(siblings[i - 1].item, 0) : null,
+          next: i + 1 < siblings.length ? PdfRef(siblings[i + 1].item, 0) : null,
+        );
       }
     }
 
-    for (final node in roots) {
-      emit(node, PdfRef(outlinesNumber, 0));
+    for (var i = 0; i < roots.length; i++) {
+      emit(
+        roots[i],
+        PdfRef(outlinesNumber, 0),
+        previous: i > 0 ? PdfRef(roots[i - 1].item, 0) : null,
+        next: i + 1 < roots.length ? PdfRef(roots[i + 1].item, 0) : null,
+      );
     }
 
     final outlines = <String, Object?>{
