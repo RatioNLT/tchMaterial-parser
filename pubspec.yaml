@@ -25,3 +25,5 @@ dev_dependencies:
 flutter:
   # 只保留用到的 Material 图标字形；发布构建会做图标裁剪，体积影响可忽略
   uses-material-design: true
+  assets:
+    - assets/logo.png

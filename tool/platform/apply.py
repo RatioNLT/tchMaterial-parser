@@ -85,6 +85,19 @@ def patch_android_namespace() -> None:
         return
 
 
+def patch_windows_title() -> None:
+    """Windows 窗口标题默认取自工程名，改成可读的应用名。"""
+    path = ROOT / "windows" / "runner" / "main.cpp"
+    if not path.exists():
+        return
+    text = path.read_text(encoding="utf-8")
+    if "Textbook Downloader" in text:
+        return
+    text = text.replace('L"tchmaterial_parser"', 'L"Textbook Downloader"')
+    path.write_text(text, encoding="utf-8")
+    print("patched: windows/runner/main.cpp")
+
+
 def main() -> int:
     if not any((ROOT / name).exists() for name in ("android", "linux", "windows", "macos")):
         print("error: 请先执行 flutter create --platforms=... .", file=sys.stderr)
@@ -93,6 +106,8 @@ def main() -> int:
         copy_overlay()
         patch_android_gradle()
         patch_android_namespace()
+    if (ROOT / "windows").exists():
+        patch_windows_title()
     else:
         print("skip: 当前构建未包含 android 平台")
     return 0

@@ -52,9 +52,13 @@ class AppState extends ChangeNotifier {
   bool get hasToken => credentials.accessToken.isNotEmpty;
   bool get hasMacKey => (credentials.macKey ?? '').isNotEmpty;
 
+  /// OLED 模式使用纯黑背景，需要单独的深色主题变体。
+  bool get isOled => _settings.theme == AppThemeMode.oled;
+
   ThemeMode get themeMode => switch (_settings.theme) {
         AppThemeMode.light => ThemeMode.light,
         AppThemeMode.dark => ThemeMode.dark,
+        AppThemeMode.oled => ThemeMode.dark,
         AppThemeMode.system => ThemeMode.system,
       };
 

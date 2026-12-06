@@ -330,13 +330,15 @@ class _HomePageState extends State<HomePage> {
           icon: Icon(switch (state.settings.theme) {
             AppThemeMode.light => Icons.light_mode_outlined,
             AppThemeMode.dark => Icons.dark_mode_outlined,
+            AppThemeMode.oled => Icons.contrast,
             AppThemeMode.system => Icons.brightness_auto_outlined,
           }),
           onPressed: () {
             final next = switch (state.settings.theme) {
               AppThemeMode.system => AppThemeMode.light,
               AppThemeMode.light => AppThemeMode.dark,
-              AppThemeMode.dark => AppThemeMode.system,
+              AppThemeMode.dark => AppThemeMode.oled,
+              AppThemeMode.oled => AppThemeMode.system,
             };
             unawaited(state.setTheme(next));
           },

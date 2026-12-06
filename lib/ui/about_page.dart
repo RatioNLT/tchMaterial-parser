@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-const String _projectUrl = 'https://github.com/happycola233/tchMaterial-parser';
-const String _licenseUrl = 'https://github.com/happycola233/tchMaterial-parser/blob/main/LICENSE';
+const String _projectUrl = 'https://github.com/RatioNLT/tchMaterial-parser';
+const String _upstreamUrl = 'https://github.com/happycola233/tchMaterial-parser';
+const String _licenseUrl = 'https://github.com/RatioNLT/tchMaterial-parser/blob/flutter/LICENSE';
 const String _appVersion = '4.4.0';
 
 class AboutPage extends StatelessWidget {
@@ -17,14 +18,9 @@ class AboutPage extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(Icons.menu_book, size: 30, color: Theme.of(context).colorScheme.onPrimaryContainer),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.asset('assets/logo.png', width: 56, height: 56),
               ),
               const SizedBox(width: 14),
               Column(
@@ -54,7 +50,8 @@ class AboutPage extends StatelessWidget {
             title: '链接',
             children: const <String>[],
             extra: <Widget>[
-              _copyTile(context, '项目地址', _projectUrl),
+              _copyTile(context, '本项目（Flutter 版）', _projectUrl),
+              _copyTile(context, '原项目（Python 版）', _upstreamUrl),
               _copyTile(context, 'GPL-3.0 许可证', _licenseUrl),
             ],
           ),
@@ -67,6 +64,7 @@ class AboutPage extends StatelessWidget {
               '本项目为非官方第三方项目，与国家中小学智慧教育平台及其主管、运营单位不存在隶属、授权、认可或合作关系。',
               '本软件以 GNU General Public License v3.0 or later 开源；分发修改版时须同样以 GPL 开源。',
               'PDF 书签实现借鉴了 pypdf（BSD-3-Clause）的算法思路，代码为 Dart 重写。',
+              '功能与交互参考自原项目 tchMaterial-parser（MIT）作者 肥宅水水呀 及其他贡献者。',
             ],
           ),
         ],

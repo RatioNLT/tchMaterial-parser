@@ -42,20 +42,32 @@ class _TchMaterialAppState extends State<TchMaterialApp> {
           debugShowCheckedModeBanner: false,
           themeMode: _state.themeMode,
           theme: _buildTheme(Brightness.light),
-          darkTheme: _buildTheme(Brightness.dark),
+          darkTheme: _buildTheme(Brightness.dark, oled: _state.isOled),
           home: HomePage(state: _state),
         );
       },
     );
   }
 
-  ThemeData _buildTheme(Brightness brightness) {
+  ThemeData _buildTheme(Brightness brightness, {bool oled = false}) {
     // 与原工具一致的强调色（#2f60d8）
     const seed = Color(0xFF2F60D8);
-    final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+    var scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+    if (oled) {
+      // OLED 屏：纯黑底 + 近黑卡片，尽量少点亮像素
+      scheme = scheme.copyWith(
+        surface: const Color(0xFF000000),
+        surfaceContainerLowest: const Color(0xFF000000),
+        surfaceContainerLow: const Color(0xFF060606),
+        surfaceContainer: const Color(0xFF0B0B0B),
+        surfaceContainerHigh: const Color(0xFF121212),
+        surfaceContainerHighest: const Color(0xFF1A1A1A),
+      );
+    }
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      scaffoldBackgroundColor: oled ? const Color(0xFF000000) : null,
       visualDensity: VisualDensity.standard,
       fontFamilyFallback: const <String>[
         'Microsoft YaHei UI',

@@ -1,7 +1,10 @@
 # tchMaterial-parser · Flutter 重写版
 
-[国家中小学智慧教育平台](https://basic.smartedu.cn/) 电子课本下载工具的 **Flutter 重写**，
+[国家中小学智慧教育平台](https://basic.smartedu.cn/) 电子课本下载工具的 **Flutter 重写**（仓库：<https://github.com/RatioNLT/tchMaterial-parser>），
 目标平台 **Android / Linux / Windows**。
+
+功能与交互参考自原项目 [happycola233/tchMaterial-parser](https://github.com/happycola233/tchMaterial-parser)（Python + tkinter，MIT），
+本项目为完全重写，未复制其源码。
 
 与原 Python + tkinter 版本功能对齐，但安装包更小、无 Python 运行时依赖。
 
@@ -13,7 +16,7 @@
 - **PDF 书签**：下载完成后写入章节书签，阅读器里可直接跳转章节（默认开启）。
 - **Access Token**：按平台规则对**每个地址现算** `X-ND-AUTH` 签名，提高私有资源成功率；凭据仅存本机。
 - **下载管理**：查看进度、速度、大小与错误详情，支持停止、重新下载、清除记录。
-- **主题**：跟随系统，或手动切换浅色 / 深色。
+- **主题**：跟随系统，或手动切换浅色 / 深色 / **OLED 纯黑**（四档循环）。
 
 ## 平台适配
 

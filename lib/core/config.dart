@@ -18,7 +18,7 @@ const String _keyTargetMode = 'target_mode';
 const String _keySafTree = 'saf_tree_uri';
 const String _keyPermissionAsked = 'permission_asked';
 
-enum AppThemeMode { system, light, dark }
+enum AppThemeMode { system, light, dark, oled }
 
 class AppSettings {
   AppSettings({
@@ -77,6 +77,7 @@ class SettingsStore {
         theme: switch (data[_keyTheme]) {
           'light' => AppThemeMode.light,
           'dark' => AppThemeMode.dark,
+          'oled' => AppThemeMode.oled,
           _ => AppThemeMode.system,
         },
         downloadDir: data[_keyDownloadDir] is String ? data[_keyDownloadDir] as String : null,

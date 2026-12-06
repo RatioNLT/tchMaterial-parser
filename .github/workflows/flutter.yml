@@ -99,7 +99,19 @@ jobs:
           flutter build linux --release --obfuscate --split-debug-info=build/symbols
       - name: Pack
         run: |
-          cd build/linux/x64/release && tar -czf "$GITHUB_WORKSPACE/tchmaterial-linux-x64.tar.gz" bundle
+          pushd build/linux/x64/release/bundle
+          cp "$GITHUB_WORKSPACE/tool/platform/linux/app_icon.png" app_icon.png
+          printf '%s\n' \
+            '[Desktop Entry]' \
+            'Type=Application' \
+            'Name=Textbook Downloader' \
+            'Comment=国家中小学智慧教育平台 资源下载工具' \
+            'Exec=tchmaterial_parser' \
+            'Icon=app_icon.png' \
+            'Categories=Education;Utility;' \
+            'Terminal=false' > textbook-downloader.desktop
+          popd
+          tar -czf "$GITHUB_WORKSPACE/tchmaterial-linux-x64.tar.gz" -C build/linux/x64/release bundle
           ls -lh "$GITHUB_WORKSPACE/tchmaterial-linux-x64.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
