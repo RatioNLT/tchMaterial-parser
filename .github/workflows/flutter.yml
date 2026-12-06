@@ -82,7 +82,12 @@ jobs:
           echo "build-tools: $BUILD_TOOLS"
           for apk in build/app/outputs/flutter-apk/*.apk; do
             base=$(basename "$apk" .apk)
-            "$BUILD_TOOLS/zipalign" -f -p 4 "$apk" "/tmp/$base-aligned.apk"
+            # -p 4 对 .so 做页对齐，-P 16 适配 16KB 页大小的设备（Android 15+）；
+            # 旧版 build-tools 不认识 -P，自动回退
+            if ! "$BUILD_TOOLS/zipalign" -f -p 4 -P 16 "$apk" "/tmp/$base-aligned.apk" 2>/dev/null; then
+              echo "zipalign 不支持 -P 16（build-tools 过旧），退回 4KB 对齐"
+              "$BUILD_TOOLS/zipalign" -f -p 4 "$apk" "/tmp/$base-aligned.apk"
+            fi
             "$BUILD_TOOLS/apksigner" sign \
               --ks "$ANDROID_KEYSTORE_PATH" \
               --ks-pass "pass:$ANDROID_STORE_PASSWORD" \
