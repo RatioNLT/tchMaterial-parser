@@ -17,11 +17,15 @@ ANDROIDX_CORE = "androidx.core:core:1.13.1"
 
 
 def copy_overlay() -> None:
+    """只覆盖当前平台已生成的目录，桌面端单独构建时不碰 android/。"""
     for source in OVERLAY.rglob("*"):
         if source.is_dir():
             continue
         relative = source.relative_to(OVERLAY)
         target = ROOT / relative
+        # 目标平台目录必须已经由 flutter create 生成
+        if not target.parent.exists():
+            continue
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
         print(f"overlay: {relative}")
@@ -75,12 +79,15 @@ def patch_android_namespace() -> None:
 
 
 def main() -> int:
-    if not (ROOT / "android").exists():
-        print("error: 请先执行 flutter create --platforms=android,linux,windows .", file=sys.stderr)
+    if not any((ROOT / name).exists() for name in ("android", "linux", "windows", "macos")):
+        print("error: 请先执行 flutter create --platforms=... .", file=sys.stderr)
         return 1
-    copy_overlay()
-    patch_android_gradle()
-    patch_android_namespace()
+    if (ROOT / "android").exists():
+        copy_overlay()
+        patch_android_gradle()
+        patch_android_namespace()
+    else:
+        print("skip: 当前构建未包含 android 平台")
     return 0
 
 
