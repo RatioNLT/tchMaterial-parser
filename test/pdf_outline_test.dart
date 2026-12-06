@@ -159,7 +159,7 @@ void main() {
         Chapter(title: '后续目录', pageIndex: 2),
       ]).bytes;
       expect(twice.sublist(0, once.length), equals(once));
-      expect(readOutline(twice).map((entry) => entry.\$2).toList(), <String>[
+      expect(readOutline(twice).map((entry) => entry.$2).toList(), <String>[
         '第一单元 识字',
         '1 春夏秋冬',
         '2 姓氏歌',
