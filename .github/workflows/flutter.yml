@@ -64,6 +64,10 @@ jobs:
           else
             echo "未配置签名密钥，使用 debug 签名（可安装，但不可用于长期分发）"
           fi
+      - name: Show generated signing config
+        run: |
+          echo "== android/app/build.gradle.kts（签名相关）"
+          grep -n -A8 "signingConfigs" android/app/build.gradle.kts | head -24 || true
       - name: Build release APK (split per ABI)
         env:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD || secrets.KEY_STORE_PASSWORD }}
@@ -82,8 +86,8 @@ jobs:
           EXPECTED=$(printf '%s' "$EXPECTED_SHA256" | tr -d ':' | tr 'A-F' 'a-f')
           for apk in build/app/outputs/flutter-apk/*.apk; do
             echo "== $apk"
-            REPORT=$("$APKSIGNER" verify --verbose --print-certs "$apk")
-            echo "$REPORT" | grep -E "Verifies|Verified using v[123] scheme|certificate SHA-256 digest" | head -6
+            REPORT=$("$APKSIGNER" verify --verbose --print-certs "$apk" 2>&1)
+            echo "$REPORT" | head -40
             for scheme in v1 v2 v3; do
               if ! printf '%s' "$REPORT" | grep -q "Verified using $scheme scheme: true"; then
                 echo "::error::$apk 未使用 $scheme 签名方案"
@@ -91,8 +95,8 @@ jobs:
               fi
             done
             ACTUAL=$(printf '%s' "$REPORT" \
-              | grep -m1 "Signer #1 certificate SHA-256 digest" \
-              | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
+              | sed -n 's/.*certificate SHA-256 digest: //p' | head -1 \
+              | tr -d ':' | tr 'A-F' 'a-f')
             if [ -n "$EXPECTED" ] && [ "$ACTUAL" != "$EXPECTED" ]; then
               echo "::error::签名指纹不匹配：期望 $EXPECTED，实际 $ACTUAL"
               exit 1
