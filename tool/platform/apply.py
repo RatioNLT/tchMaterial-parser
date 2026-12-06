@@ -71,10 +71,14 @@ GROOVY_SIGNING = "\n".join([
     "",
 ])
 
-GROOVY_RELEASE_CONFIG = (
-    '            signingConfig System.getenv("ANDROID_KEYSTORE_PATH") != null'
-    " ? signingConfigs.release : signingConfigs.debug"
-)
+# Groovy 不适合写三元表达式（容易被解析成两条语句），用显式 if 块
+GROOVY_RELEASE_CONFIG = "\n".join([
+    '            if (System.getenv("ANDROID_KEYSTORE_PATH") != null) {',
+    "                signingConfig signingConfigs.release",
+    "            } else {",
+    "                signingConfig signingConfigs.debug",
+    "            }",
+])
 
 
 def copy_overlay() -> None:
@@ -149,13 +153,20 @@ def patch_android_signing() -> None:
 
         if path.suffix == ".kts":
             text = text.replace("    buildTypes {", KOTLIN_SIGNING + "    buildTypes {", 1)
-            text = text.replace(
-                '            signingConfig = signingConfigs.getByName("debug")',
+            text = re.sub(
+                r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
                 KOTLIN_RELEASE_CONFIG,
+                text,
+                count=1,
             )
         else:
             text = text.replace("    buildTypes {", GROOVY_SIGNING + "    buildTypes {", 1)
-            text = text.replace("signingConfig signingConfigs.debug", GROOVY_RELEASE_CONFIG)
+            text = re.sub(
+                r"signingConfig\s+signingConfigs\.debug",
+                GROOVY_RELEASE_CONFIG,
+                text,
+                count=1,
+            )
         path.write_text(text, encoding="utf-8")
         print(f"patched: {path.relative_to(ROOT)} (signing, alias={DEFAULT_KEY_ALIAS})")
         return

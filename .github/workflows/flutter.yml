@@ -66,8 +66,12 @@ jobs:
           fi
       - name: Show generated signing config
         run: |
-          echo "== android/app/build.gradle.kts（签名相关）"
-          grep -n -A8 "signingConfigs" android/app/build.gradle.kts | head -24 || true
+          echo "== android/app 下的构建文件"
+          ls -l android/app/build.gradle* 2>/dev/null || true
+          echo "== 签名相关配置"
+          grep -n -A10 "signingConfigs" android/app/build.gradle* | head -30 || true
+          echo "== release 使用的签名"
+          grep -n -B2 -A6 "signingConfig signingConfigs\|getByName(\"release\")\|getByName(\"debug\")" android/app/build.gradle* | head -20 || true
       - name: Build release APK (split per ABI)
         env:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD || secrets.KEY_STORE_PASSWORD }}
