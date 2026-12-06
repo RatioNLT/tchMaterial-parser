@@ -281,7 +281,6 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildBottomBar() {
     final downloads = state.downloads;
-    final running = downloads.busy;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -446,7 +445,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildEditorPane() {
-
+    final running = state.downloads.busy;
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
