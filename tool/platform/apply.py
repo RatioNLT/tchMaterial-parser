@@ -25,6 +25,22 @@ ANDROIDX_CORE = "androidx.core:core:1.13.1"
 # 发布签名的默认别名；密钥材料只从环境变量读取，不落仓库
 DEFAULT_KEY_ALIAS = "tchmaterial"
 
+SIGN_FLAGS_KTS = [
+    "                enableV1Signing = true",
+    "                enableV2Signing = true",
+    "                enableV3Signing = true",
+    "                enableV4Signing = false",
+    '                println("[signing] 使用正式密钥: $keystorePath")',
+]
+
+SIGN_FLAGS_GROOVY = [
+    "                enableV1Signing true",
+    "                enableV2Signing true",
+    "                enableV3Signing true",
+    "                enableV4Signing false",
+    '                println "[signing] 使用正式密钥: ${keystorePath}"',
+]
+
 KOTLIN_SIGNING = "\n".join([
     "",
     "    signingConfigs {",
@@ -35,11 +51,9 @@ KOTLIN_SIGNING = "\n".join([
     '                storePassword = System.getenv("ANDROID_STORE_PASSWORD")',
     f'                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "{DEFAULT_KEY_ALIAS}"',
     '                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")',
-    "                // 三档签名都开：<24 靠 v1，24+ 用 v2，28+ 用 v3",
-    "                enableV1Signing = true",
-    "                enableV2Signing = true",
-    "                enableV3Signing = true",
-    "                enableV4Signing = false",
+    *SIGN_FLAGS_KTS,
+    "            } else {",
+    '                println("[signing] 未提供密钥，使用 debug 签名")',
     "            }",
     "        }",
     "    }",
@@ -65,6 +79,9 @@ GROOVY_SIGNING = "\n".join([
     '                storePassword System.getenv("ANDROID_STORE_PASSWORD")',
     f'                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "{DEFAULT_KEY_ALIAS}"',
     '                keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+    *SIGN_FLAGS_GROOVY,
+    "            } else {",
+    '                println "[signing] 未提供密钥，使用 debug 签名"',
     "            }",
     "        }",
     "    }",
