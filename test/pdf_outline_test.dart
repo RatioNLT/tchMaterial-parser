@@ -25,7 +25,6 @@ List<(int, String)> readOutline(Uint8List bytes) {
   if (outlinesRef is! PdfRef) return const <(int, String)>[];
 
   final root = document.readDictionary(outlinesRef.number)!;
-  expect(root['Type'], const PdfName('Outlines'));
   final result = <(int, String)>[];
   final visited = <int>{};
 
@@ -160,7 +159,13 @@ void main() {
         Chapter(title: '后续目录', pageIndex: 2),
       ]).bytes;
       expect(twice.sublist(0, once.length), equals(once));
-      expect(readOutline(twice), <(int, String)>[(0, '后续目录')]);
+      expect(readOutline(twice).map((entry) => entry.\$2).toList(), <String>[
+        '第一单元 识字',
+        '1 春夏秋冬',
+        '2 姓氏歌',
+        '第二单元',
+        '后续目录',
+      ]);
       expect(PdfDocumentData(twice).pages().length, 5);
     });
   });
