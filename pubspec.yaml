@@ -1,0 +1,27 @@
+name: tchmaterial_parser
+description: 国家中小学智慧教育平台 资源下载工具（Flutter 重写版）
+publish_to: none
+version: 4.4.0+44
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # MD5 / SHA-256 / SHA-384 / SHA-512：PDF 加密（RC4 密钥、AES-256 的 2.B 哈希）与签名派生
+  crypto: ^3.0.6
+  # AES-128/192/256（PDF 标准加密 V4/V5）；只用到 AES 块加密，可被裁剪
+  pointycastle: ^3.9.1
+  # 配置目录与 Android 外部存储根路径
+  path_provider: ^2.1.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  # 只保留用到的 Material 图标字形；发布构建会做图标裁剪，体积影响可忽略
+  uses-material-design: true

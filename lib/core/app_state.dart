@@ -1,0 +1,130 @@
+/// 应用级状态：配置、登录凭据、资源树与下载管理器。
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'auth.dart';
+import 'catalog.dart';
+import 'api.dart';
+import 'config.dart';
+import 'download.dart';
+import 'network.dart';
+import 'platform/platform_service.dart';
+
+class AppState extends ChangeNotifier {
+  AppState() {
+    _client = NetworkClient(credentials: () => credentials);
+    _parser = ResourceParser(_client);
+    _catalog = CatalogService(_client);
+    _downloads = DownloadManager(client: _client, parser: _parser, onChanged: notifyListeners);
+  }
+
+  final SettingsStore _store = SettingsStore();
+  late final NetworkClient _client;
+  late final ResourceParser _parser;
+  late final CatalogService _catalog;
+  late final DownloadManager _downloads;
+
+  AppSettings _settings = AppSettings();
+  Map<String, ResourceNode> _tree = <String, ResourceNode>{};
+  bool _loadingTree = false;
+  String? _treeError;
+  String _downloadDir = '';
+
+  NetworkClient get client => _client;
+  DownloadManager get downloads => _downloads;
+  AppSettings get settings => _settings;
+  TokenCredentials get credentials => _settings.credentials;
+  Map<String, ResourceNode> get tree => _tree;
+  bool get loadingTree => _loadingTree;
+  String? get treeError => _treeError;
+  String get downloadDir => _downloadDir;
+
+  bool get hasToken => credentials.accessToken.isNotEmpty;
+  bool get hasMacKey => (credentials.macKey ?? '').isNotEmpty;
+
+  ThemeMode get themeMode => switch (_settings.theme) {
+        AppThemeMode.light => ThemeMode.light,
+        AppThemeMode.dark => ThemeMode.dark,
+        AppThemeMode.system => ThemeMode.system,
+      };
+
+  Future<void> initialize() async {
+    _settings = await _store.load();
+    _downloadDir = _settings.downloadDir ?? await defaultDownloadDirectory();
+    notifyListeners();
+    await refreshCatalog();
+  }
+
+  Future<AppSettings> refreshSettings() async {
+    _settings = await _store.load();
+    notifyListeners();
+    return _settings;
+  }
+
+  Future<void> refreshCatalog() async {
+    _loadingTree = true;
+    _treeError = null;
+    notifyListeners();
+    try {
+      _tree = await _catalog.fetchResourceList();
+      if (_tree.isEmpty) _treeError = '获取资源列表失败，请检查网络后重试';
+    } on Exception catch (error) {
+      _tree = <String, ResourceNode>{};
+      _treeError = '获取资源列表失败：${_client.redact(error.toString())}';
+    } finally {
+      _loadingTree = false;
+      notifyListeners();
+    }
+  }
+
+  /// 解析链接并返回去重后的资源直链，用于“解析并复制”。
+  Future<List<String>> collectDirectLinks(List<String> urls) async {
+    final links = <String>[];
+    final seen = <String>{};
+    for (final url in urls) {
+      try {
+        final parsed = await _parser.parse(url);
+        for (final resource in parsed) {
+          if (seen.add(resource.url)) links.add(resource.url);
+        }
+      } on Exception {
+        continue;
+      }
+    }
+    return links;
+  }
+
+  /// 保存登录凭据；返回给用户的提示文案。空内容表示清除。
+  Future<String> saveToken(String raw) async {
+    final parsed = parseTokenInput(raw);
+    _settings.credentials = parsed;
+    await _store.save(_settings);
+    notifyListeners();
+    final location = await _store.locationDescription();
+    if (parsed.isEmpty) return '登录凭据已清除。\n$location';
+    return '登录凭据已保存！\n$location';
+  }
+
+  Future<void> setTheme(AppThemeMode mode) async {
+    _settings.theme = mode;
+    await _store.save(_settings);
+    notifyListeners();
+  }
+
+  Future<void> setDownloadDir(String directory) async {
+    _settings.downloadDir = directory;
+    _downloadDir = directory;
+    await _store.save(_settings);
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _client.close();
+    _downloads.dispose();
+    super.dispose();
+  }
+}

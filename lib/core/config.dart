@@ -1,0 +1,98 @@
+/// 本地配置的读写：登录凭据、主题与下载目录。
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+import 'auth.dart';
+
+/// 配置项名称与旧版 Python 工具保持一致，方便迁移。
+const String _keyAccessToken = 'access_token';
+const String _keyMacKey = 'mac_key';
+const String _keyTokenDiff = 'token_diff';
+const String _keyTheme = 'theme';
+const String _keyDownloadDir = 'download_dir';
+
+enum AppThemeMode { system, light, dark }
+
+class AppSettings {
+  AppSettings({
+    this.credentials = const TokenCredentials(),
+    this.theme = AppThemeMode.system,
+    this.downloadDir,
+  });
+
+  TokenCredentials credentials;
+  AppThemeMode theme;
+  String? downloadDir;
+}
+
+/// 配置存储；失败时不抛异常，退回默认值（与原工具一致：读不到就用默认配置）。
+class SettingsStore {
+  static const String _fileName = 'data.json';
+
+  File? _file;
+
+  Future<File> _configFile() async {
+    final cached = _file;
+    if (cached != null) return cached;
+    final directory = await getApplicationSupportDirectory();
+    final file = File('${directory.path}${Platform.pathSeparator}$_fileName');
+    _file = file;
+    return file;
+  }
+
+  Future<AppSettings> load() async {
+    try {
+      final file = await _configFile();
+      if (!file.existsSync()) return AppSettings();
+      final text = await file.readAsString();
+      final data = jsonDecode(text);
+      if (data is! Map<String, dynamic>) return AppSettings();
+
+      final token = data[_keyAccessToken];
+      final macKey = data[_keyMacKey];
+      final diff = data[_keyTokenDiff];
+      return AppSettings(
+        credentials: TokenCredentials(
+          accessToken: token is String ? token : '',
+          macKey: macKey is String && macKey.isNotEmpty ? macKey : null,
+          diff: diff is String ? int.tryParse(diff) ?? 0 : (diff is int ? diff : 0),
+        ),
+        theme: switch (data[_keyTheme]) {
+          'light' => AppThemeMode.light,
+          'dark' => AppThemeMode.dark,
+          _ => AppThemeMode.system,
+        },
+        downloadDir: data[_keyDownloadDir] is String ? data[_keyDownloadDir] as String : null,
+      );
+    } on Exception {
+      return AppSettings();
+    }
+  }
+
+  Future<void> save(AppSettings settings) async {
+    final file = await _configFile();
+    await file.parent.create(recursive: true);
+    final data = <String, Object?>{
+      _keyAccessToken: settings.credentials.accessToken,
+      _keyMacKey: settings.credentials.macKey ?? '',
+      _keyTokenDiff: settings.credentials.diff.toString(),
+      _keyTheme: settings.theme.name,
+      if (settings.downloadDir != null) _keyDownloadDir: settings.downloadDir,
+    };
+    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data));
+  }
+
+  /// 配置位置说明，用于“保存成功”提示。
+  Future<String> locationDescription() async {
+    try {
+      final file = await _configFile();
+      return file.path;
+    } on Exception {
+      return '应用私有目录';
+    }
+  }
+}
