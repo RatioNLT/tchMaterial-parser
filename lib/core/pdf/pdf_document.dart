@@ -33,7 +33,6 @@ class PdfDocumentData {
   final Map<int, ObjectSlice> slices = <int, ObjectSlice>{};
   final Map<int, Object?> _cache = <int, Object?>{};
   final Map<int, Object?> _members = <int, Object?>{};
-  final Map<int, int> _objectStarts = <int, int>{};
 
   PdfCrypt? _crypt;
   int? _encryptObjectNumber;
@@ -116,6 +115,8 @@ class PdfDocumentData {
   // ------------------------------------------------------------------ 扫描
 
   void _scanObjects() {
+    // 逐个定位 "编号 代号 obj"，分别记录编号、代号与对象体起点
+    final entries = <(int, int, int, int)>[]; // (numberStart, number, generation, bodyStart)
     var index = 0;
     while (true) {
       final objIndex = _indexOf(_ascii('obj'), index);
@@ -124,22 +125,19 @@ class PdfDocumentData {
       if (!_isTokenBoundary(objIndex + 3)) continue;
       final header = _readObjectHeader(objIndex);
       if (header == null) continue;
-      _objectStarts[header.$1] = header.$2;
+      entries.add((header.$1, header.$2, header.$3, objIndex + 3));
     }
-
-    final starts = _objectStarts.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-    for (var i = 0; i < starts.length; i++) {
-      final start = starts[i].value;
-      final number = starts[i].key;
-      final end = i + 1 < starts.length ? starts[i + 1].value : bytes.length;
-      final generation = _generationOf(start);
-      if (generation == null) continue;
-      slices[number] = ObjectSlice(number, generation, _bodyStartOf(start), end);
+    entries.sort((a, b) => a.$1.compareTo(b.$1));
+    for (var i = 0; i < entries.length; i++) {
+      final (start, number, generation, bodyStart) = entries[i];
+      final end = i + 1 < entries.length ? entries[i + 1].$1 : bytes.length;
+      // 后出现的定义覆盖先出现的（增量更新语义）
+      slices[number] = ObjectSlice(number, generation, bodyStart, end);
     }
   }
 
-  /// 从 `obj` 关键字向前回溯 “编号 代号”。
-  (int, int)? _readObjectHeader(int objIndex) {
+  /// 从 `obj` 关键字向前回溯 “编号 代号”，返回 (编号起点, 编号, 代号)。
+  (int, int, int)? _readObjectHeader(int objIndex) {
     var cursor = objIndex - 1;
     while (cursor >= 0 && _isWhitespaceByte(bytes[cursor])) {
       cursor--;
@@ -150,6 +148,7 @@ class PdfDocumentData {
     }
     final generationStart = cursor + 1;
     if (generationStart >= generationEnd) return null;
+    final generation = int.tryParse(String.fromCharCodes(bytes, generationStart, generationEnd));
     while (cursor >= 0 && _isWhitespaceByte(bytes[cursor])) {
       cursor--;
     }
@@ -160,41 +159,8 @@ class PdfDocumentData {
     final numberStart = cursor + 1;
     if (numberStart >= numberEnd) return null;
     final number = int.tryParse(String.fromCharCodes(bytes, numberStart, numberEnd));
-    if (number == null) return null;
-    return (number, numberStart);
-  }
-
-  int? _generationOf(int start) {
-    var cursor = start;
-    var seenDigits = 0;
-    var generation = 0;
-    while (cursor < bytes.length) {
-      final byte = bytes[cursor];
-      if (byte == 0x6F) break; // 'o'
-      if (_isDigit(byte)) {
-        generation = generation * 10 + (byte - 0x30);
-        seenDigits++;
-      } else if (!_isWhitespaceByte(byte)) {
-        seenDigits = 0;
-        generation = 0;
-      }
-      cursor++;
-    }
-    return seenDigits > 0 ? generation : null;
-  }
-
-  int _bodyStartOf(int start) {
-    var cursor = start;
-    while (cursor < bytes.length) {
-      if (bytes[cursor] == 0x6F &&
-          cursor + 2 < bytes.length &&
-          bytes[cursor + 1] == 0x62 &&
-          bytes[cursor + 2] == 0x6A) {
-        return cursor + 3;
-      }
-      cursor++;
-    }
-    return start;
+    if (number == null || generation == null) return null;
+    return (numberStart, number, generation);
   }
 
   void _findTrailer() {
@@ -298,7 +264,7 @@ class PdfDocumentData {
     final objIndex = _indexOf(_ascii('obj'), after);
     if (objIndex < 0) return -1;
     final header = _readObjectHeader(objIndex);
-    return header?.$2 ?? -1;
+    return header?.$1 ?? -1;
   }
 
   // ------------------------------------------------------------------ 加密

@@ -229,6 +229,22 @@ Uint8List _hash2B(List<int> password, List<int> salt, List<int> userData, int re
   return Uint8List.fromList(k.sublist(0, 32));
 }
 
+/// AES-CBC 解密，无填充；IV 全 0，长度必须是 16 的倍数。
+Uint8List _aesCbcDecryptRaw(List<int> key, List<int> data) {
+  final engine = AESEngine()..init(false, KeyParameter(Uint8List.fromList(key.sublist(0, 32))));
+  final out = Uint8List(data.length);
+  var previous = Uint8List(16);
+  final block = Uint8List(16);
+  for (var offset = 0; offset < data.length; offset += 16) {
+    engine.processBlock(data, offset, block, 0); // D(C)
+    for (var i = 0; i < 16; i++) {
+      out[offset + i] = block[i] ^ previous[i];
+    }
+    previous = Uint8List.fromList(data.sublist(offset, offset + 16));
+  }
+  return out;
+}
+
 /// AES-CBC，无填充（长度必须为 16 的倍数），IV 全 0。
 Uint8List _aesCbcEncryptRaw(List<int> key, List<int> data) {
   final engine = AESEngine()..init(true, KeyParameter(Uint8List.fromList(key.sublist(0, 16))));
@@ -254,7 +270,8 @@ Uint8List? _aes256FileKey(String password, Map<String, Object?> encrypt) {
   if (!_bytesEqual(hash, u.sublist(0, 32))) return null;
   final intermediate = _hash2B(passwordBytes, u.sublist(40, 48), const <int>[], revision);
   final ue = encrypt['UE']! as Uint8List;
-  return _aesDecrypt(intermediate, ue);
+  // UE 是 32 字节密文：AES-256-CBC、IV 全 0、没有填充，不能按“16 字节 IV + 密文”处理
+  return _aesCbcDecryptRaw(intermediate, ue);
 }
 
 /// 依据 `/Encrypt` 字典与首个 `/ID` 推导密钥。
