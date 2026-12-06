@@ -233,7 +233,8 @@ Uint8List _hash2B(List<int> password, List<int> salt, List<int> userData, int re
 Uint8List _aesCbcEncryptRaw(List<int> key, List<int> data) {
   final engine = AESEngine()..init(true, KeyParameter(Uint8List.fromList(key.sublist(0, 16))));
   final out = Uint8List(data.length);
-  var previous = Uint8List(16);
+  // ISO 32000-2 算法 2.B：IV 取密钥的第 16..31 字节
+  var previous = Uint8List.fromList(key.sublist(16, 32));
   final block = Uint8List(16);
   for (var offset = 0; offset < data.length; offset += 16) {
     for (var i = 0; i < 16; i++) {
