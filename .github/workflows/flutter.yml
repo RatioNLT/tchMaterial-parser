@@ -145,3 +145,22 @@ jobs:
         with:
           name: windows-bundle
           path: tchmaterial-windows-x64.zip
+
+  build-extension:
+    name: Pack browser extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate manifest and scripts
+        run: |
+          python3 -c "import json; json.load(open('browser-extension/manifest.json'))"
+          node --check browser-extension/popup.js
+      - name: Zip extension
+        run: |
+          cd browser-extension
+          zip -r "$GITHUB_WORKSPACE/token-extension.zip" . -x "*.DS_Store"
+          ls -lh "$GITHUB_WORKSPACE/token-extension.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-extension
+          path: token-extension.zip

@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "智慧教育平台 Token 助手",
+  "short_name": "Token 助手",
+  "version": "1.0.0",
+  "description": "从国家中小学智慧教育平台读取登录凭据（access_token / mac_key / diff），供教材下载工具使用。",
+  "homepage_url": "https://github.com/RatioNLT/tchMaterial-parser",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "获取 Access Token",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "permissions": ["activeTab", "scripting", "clipboardWrite"],
+  "host_permissions": [
+    "https://basic.smartedu.cn/*",
+    "https://auth.smartedu.cn/*",
+    "https://*.smartedu.cn/*"
+  ]
+}

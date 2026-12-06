@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>获取 Access Token</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="" width="28" height="28" />
+    <div>
+      <h1>智慧教育平台 Token</h1>
+      <p class="hint">在已登录的平台上读取，仅在本机使用</p>
+    </div>
+  </header>
+
+  <section id="state" class="state state--loading">
+    <span class="dot"></span>
+    <span id="state-text">正在读取…</span>
+  </section>
+
+  <section id="result" hidden>
+    <div class="row">
+      <span class="label">账号</span>
+      <span id="account" class="value">—</span>
+    </div>
+    <div class="row">
+      <span class="label">access_token</span>
+      <code id="token-short" class="ellipsis">—</code>
+    </div>
+    <div class="row">
+      <span class="label">mac_key</span>
+      <code id="mackey-state" class="value">—</code>
+    </div>
+    <details>
+      <summary>查看完整凭据 JSON</summary>
+      <pre id="json"></pre>
+    </details>
+    <div class="actions">
+      <button id="copy" class="primary">复制 JSON</button>
+      <button id="copy-token">只复制 access_token</button>
+    </div>
+    <p class="note">
+      把复制的整段 JSON 粘贴到 App 的「设置 Token」。凭据相当于登录状态，请勿分享。
+    </p>
+  </section>
+
+  <section id="empty" hidden>
+    <p id="empty-text"></p>
+    <div class="actions">
+      <a id="login-link" class="button primary" href="https://auth.smartedu.cn/uias/login" target="_blank" rel="noreferrer">
+        打开登录页
+      </a>
+      <button id="retry">重新读取</button>
+    </div>
+  </section>
+
+  <footer>
+    <span id="version"></span>
+    <a href="https://github.com/RatioNLT/tchMaterial-parser" target="_blank" rel="noreferrer">项目主页</a>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

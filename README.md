@@ -20,6 +20,14 @@
 
 ## 平台适配
 
+## 浏览器扩展（获取 Token）
+
+`browser-extension/` 是一个 Manifest V3 扩展：登录平台后点一下扩展图标，
+即可读出 `access_token / mac_key / diff` 并复制成 App 可直接粘贴的 JSON，
+不用再开 F12 控制台。安装与权限说明见 [browser-extension/README.md](./browser-extension/README.md)。
+
+CI 会把扩展打包成 `token-extension.zip` 作为构建产物。
+
 ### Android 保存位置策略
 
 1. **首次启动就申请**「所有文件访问」（写入公共文档目录需要它）；
