@@ -9,6 +9,13 @@ import re
 import shutil
 import sys
 
+# Windows 的默认控制台编码是 cp1252，打印中文会直接抛 UnicodeEncodeError
+for stream in (sys.stdout, sys.stderr):
+    try:
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OVERLAY = ROOT / "tool" / "platform"
 
