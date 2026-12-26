@@ -142,8 +142,10 @@ def main() -> int:
     if not any((ROOT / name).exists() for name in ("android", "linux", "windows", "macos")):
         print("error: 请先执行 flutter create --platforms=... .", file=sys.stderr)
         return 1
+    # 覆盖文件对所有平台都生效（copy_overlay 自己会按已存在的平台目录过滤）；
+    # 之前只在 android 存在时调用，导致 Windows/Linux 单独构建时图标没被复制。
+    copy_overlay()
     if (ROOT / "android").exists():
-        copy_overlay()
         patch_android_gradle()
         patch_android_namespace()
     else:
