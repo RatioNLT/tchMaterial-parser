@@ -37,222 +37,18 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _urls.addListener(_syncCheckedFromUrls);
     state.addListener(_onStateChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybePromptStorage());
   }
 
-  /// 首次启动先索要“所有文件访问”；拒绝则退回 Download 或让用户用 SAF 选目录。
-  Future<void> _maybePromptStorage() async {
-    if (!state.needsStoragePrompt) return;
-    final choice = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Text('选择教材保存位置'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: const <Widget>[
-            Text('默认保存到 “Documents/Textbooks”。'),
-            SizedBox(height: 8),
-            Text('写入公共文档目录需要「所有文件访问」权限；也可以自己选一个目录，或者改为保存到 Download。',
-                style: TextStyle(fontSize: 12)),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop('download'),
-            child: const Text('改用 Download'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop('saf'),
-            child: const Text('自己选目录'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop('grant'),
-            child: const Text('去授权'),
-          ),
-        ],
-      ),
-    );
-    switch (choice) {
-      case 'grant':
-        final granted = await state.requestDocumentsAccess();
-        if (!granted && mounted) {
-          _toast('未获得权限，已改为保存到 Download');
-          await state.useDownloadDirectory();
-        }
-      case 'saf':
-        final picked = await state.chooseSafDirectory();
-        if (!picked && mounted) _toast('没有选择目录，已改为保存到 Download');
-        if (!picked) await state.useDownloadDirectory();
-      case 'download':
-        await state.useDownloadDirectory();
-      default:
-        state.dismissStoragePrompt();
-    }
-  }
-
-  /// 手动切换保存位置。
+  /// 手动切换保存位置：Android 直接打开 SAF 目录选择器；桌面用系统对话框。
   Future<void> _changeStorage() async {
-    if (!Platform.isAndroid) {
-      // 桌面端：直接用系统目录选择器
-      final changed = await state.chooseCustomDirectory();
-      if (!changed && mounted) _toast('未选择目录');
+    if (Platform.isAndroid) {
+      final picked = await state.chooseSafDirectory();
+      if (!picked && mounted) _toast('未选择目录');
       return;
     }
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('保存位置'),
-        children: <Widget>[
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(context).pop('grant'),
-            child: const Text('申请「所有文件访问」，保存到 Documents'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(context).pop('saf'),
-            child: const Text('自己选一个目录（SAF）'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(context).pop('download'),
-            child: const Text('保存到 Download'),
-          ),
-        ],
-      ),
-    );
-    switch (choice) {
-      case 'grant':
-        if (!await state.requestDocumentsAccess() && mounted) {
-          _toast('未获得权限，请在系统设置中开启后重试');
-        }
-      case 'saf':
-        if (!await state.chooseSafDirectory() && mounted) _toast('未选择目录');
-      case 'download':
-        await state.useDownloadDirectory();
-    }
+    final changed = await state.chooseCustomDirectory();
+    if (!changed && mounted) _toast('未选择目录');
   }
-
-  @override
-  void dispose() {
-    state.removeListener(_onStateChanged);
-    _urls.removeListener(_syncCheckedFromUrls);
-    _urls.dispose();
-    _treeScroll.dispose();
-    super.dispose();
-  }
-
-  void _onStateChanged() {
-    if (mounted) setState(() {});
-  }
-
-  // ------------------------------------------------------------------ 链接
-
-  List<String> get _urlLines {
-    return _urls.text
-        .split('\n')
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty)
-        .toList();
-  }
-
-  void _syncCheckedFromUrls() {
-    final current = _urlLines.toSet();
-    final next = <String>{
-      for (final (path, leaf) in iterLeaves(state.tree))
-        if (current.contains(leaf.resourceUrl(path))) path.join(':'),
-    };
-    if (next.length != _checked.length || !next.every(_checked.contains)) {
-      setState(() {
-        _checked
-          ..clear()
-          ..addAll(next);
-      });
-    } else {
-      setState(() {});
-    }
-  }
-
-  void _appendUrls(List<String> urls) {
-    final existing = _urlLines.toSet();
-    final added = <String>[
-      for (final url in urls)
-        if (!existing.contains(url)) url,
-    ];
-    if (added.isEmpty) return;
-    final text = _urls.text;
-    final prefix = text.isEmpty || text.endsWith('\n') ? '' : '\n';
-    _urls.text = '$text$prefix${added.join('\n')}';
-    _urls.selection = TextSelection.collapsed(offset: _urls.text.length);
-  }
-
-  void _removeUrls(List<String> urls) {
-    final removing = urls.toSet();
-    final kept = <String>[
-      for (final line in _urls.text.split('\n'))
-        if (!removing.contains(line.trim())) line,
-    ];
-    _urls.text = kept.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
-  }
-
-  // ------------------------------------------------------------------ 树操作
-
-  bool _isExpanded(List<String> path) => _query.isNotEmpty || _expanded.contains(path.join(':'));
-
-  void _toggleExpanded(String id) {
-    setState(() {
-      if (!_expanded.remove(id)) _expanded.add(id);
-    });
-  }
-
-  void _toggleLeaf(List<String> path, ResourceNode leaf) {
-    final url = leaf.resourceUrl(path);
-    final key = path.join(':');
-    final checked = !_checked.contains(key);
-    setState(() {
-      if (checked) {
-        _checked.add(key);
-      } else {
-        _checked.remove(key);
-      }
-    });
-    if (checked) {
-      _appendUrls(<String>[url]);
-    } else {
-      _removeUrls(<String>[url]);
-    }
-  }
-
-  void _toggleCategory(List<String> path, ResourceNode node) {
-    final leaves = <(List<String>, ResourceNode)>[...iterLeaves(node.children, path)];
-    final keys = <String>[for (final (leafPath, _) in leaves) leafPath.join(':')];
-    final allChecked = keys.isNotEmpty && keys.every(_checked.contains);
-    setState(() {
-      if (allChecked) {
-        _checked.removeAll(keys);
-      } else {
-        _checked.addAll(keys);
-      }
-    });
-    final urls = <String>[for (final (leafPath, leaf) in leaves) leaf.resourceUrl(leafPath)];
-    if (allChecked) {
-      _removeUrls(urls);
-    } else {
-      _appendUrls(urls);
-    }
-  }
-
-  _CheckState _checkStateOf(List<String> path, ResourceNode node) {
-    if (node.children.isEmpty) {
-      return _checked.contains(path.join(':')) ? _CheckState.checked : _CheckState.unchecked;
-    }
-    final leaves = <(List<String>, ResourceNode)>[...iterLeaves(node.children, path)];
-    if (leaves.isEmpty) return _CheckState.unchecked;
-    final checkedCount = leaves.where((leaf) => _checked.contains(leaf.$1.join(':'))).length;
-    if (checkedCount == 0) return _CheckState.unchecked;
-    return checkedCount == leaves.length ? _CheckState.checked : _CheckState.partial;
-  }
-
-  // ------------------------------------------------------------------ 动作
 
   Future<void> _download() async {
     final urls = _urlLines;
@@ -584,6 +380,22 @@ class _HomePageState extends State<HomePage> {
                   const Text('添加 PDF 书签'),
                 ],
               ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Switch(
+                    value: state.settings.flatSave,
+                    onChanged: (value) async {
+                      await state.setFlatSave(value);
+                      if (mounted && value) _toast('已开启扁平保存：不再按学段/学科建子目录');
+                    },
+                  ),
+                  const Tooltip(
+                    message: '默认按学段/学科/版别建立子目录；开启后所有文件直接放在根目录下',
+                    child: Text('扁平保存'),
+                  ),
+                ],
+              ),
               TextButton.icon(
                 onPressed: _parsingCopy ? null : _parseAndCopy,
                 icon: _parsingCopy
@@ -612,10 +424,6 @@ class _HomePageState extends State<HomePage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ),
-              TextButton(
-                onPressed: _changeStorage,
-                child: const Text('更改', style: TextStyle(fontSize: 12)),
               ),
               const SizedBox(width: 8),
               FilledButton.icon(

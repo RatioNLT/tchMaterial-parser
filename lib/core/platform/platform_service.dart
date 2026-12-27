@@ -1,10 +1,9 @@
 /// 平台差异：下载目录策略、SAF 目录选择、写出文件与调用系统打开。
 ///
-/// Android 的策略（按用户要求）：
-///   1. 首次启动就申请「所有文件访问」；
-///   2. 有权限 → 直接写 /storage/emulated/0/Documents；
-///   3. 用户自己改了位置 → 用 SAF 选择的目录；
-///   4. 拒绝权限 → 通过 MediaStore 写 Download（不需要权限）。
+/// Android 的策略：
+///   1. 默认通过 MediaStore 写 Download（不需要任何敏感权限）；
+///   2. 用户改了位置 → 用 SAF 选择的目录（权限持久化）；
+///   3. 不使用「所有文件访问」。
 library;
 
 import 'dart:io';
@@ -16,7 +15,7 @@ import 'package:path_provider/path_provider.dart';
 const MethodChannel _channel = MethodChannel('tchmaterial/platform');
 
 /// 应用在所有目标位置下的子目录名。
-const String kDownloadSubdirectory = 'Textbooks';
+const String kDownloadSubdirectory = '电子教材';
 
 /// 下载目标的三种模式。
 enum DownloadTarget { documents, saf, downloads }
@@ -31,42 +30,11 @@ class PublishResult {
 
 // ------------------------------------------------------------------ 默认目录
 
-/// Android 上“所有文件访问”是否已授予。
-Future<bool> hasAllFilesAccess() async {
-  if (!Platform.isAndroid) return true;
-  try {
-    return await _channel.invokeMethod<bool>('hasAllFilesAccess') ?? false;
-  } on PlatformException {
-    return false;
-  } on MissingPluginException {
-    return true;
-  }
-}
-
-/// 跳到系统设置页申请“所有文件访问”。
-Future<bool> requestAllFilesAccess() async {
-  if (!Platform.isAndroid) return true;
-  try {
-    return await _channel.invokeMethod<bool>('requestAllFilesAccess') ?? false;
-  } on PlatformException {
-    return false;
-  } on MissingPluginException {
-    return false;
-  }
-}
-
-/// 公共文档目录（Android）或用户文档目录（桌面）。
+/// 桌面端（Windows / Linux）的文档目录；Android 不使用（改走 Download / SAF）。
 Future<String> documentsDirectory() async {
   if (Platform.isAndroid) {
-    const candidates = <String>['/storage/emulated/0/Documents', '/sdcard/Documents'];
-    for (final candidate in candidates) {
-      if (await isWritableDirectory(candidate)) {
-        return '$candidate${Platform.pathSeparator}$kDownloadSubdirectory';
-      }
-    }
-    final fallback = await getExternalStorageDirectory();
-    return '${fallback?.path ?? (await getApplicationSupportDirectory()).path}'
-        '${Platform.pathSeparator}$kDownloadSubdirectory';
+    final support = await getApplicationSupportDirectory();
+    return '${support.path}${Platform.pathSeparator}$kDownloadSubdirectory';
   }
   if (Platform.isWindows) {
     final profile = Platform.environment['USERPROFILE'];
@@ -135,8 +103,14 @@ Future<PublishResult> publishFile({
   String? treeUri,
 }) async {
   if (target == DownloadTarget.documents) {
-    // 有“所有文件访问”或桌面端自选目录时直接用文件 API，避免额外的原生往返
-    final directory = directoryOverride ?? await documentsDirectory();
+    // 桌面端：直接用文件 API 写入目标目录（目录来自默认位置或用户自选）
+    var directory = directoryOverride ?? await documentsDirectory();
+    if (subdirectory != null && subdirectory.isNotEmpty) {
+      for (final part in subdirectory.split('/')) {
+        if (part.isEmpty) continue;
+        directory = '$directory${Platform.pathSeparator}$part';
+      }
+    }
     final destination = Directory(directory)..createSync(recursive: true);
     final target_ = File('${destination.path}${Platform.pathSeparator}$fileName');
     await File(sourcePath).copy(target_.path);

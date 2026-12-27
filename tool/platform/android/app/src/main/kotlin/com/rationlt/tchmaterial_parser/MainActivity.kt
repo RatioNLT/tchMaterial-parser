@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
-import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -20,10 +19,9 @@ import java.io.FileOutputStream
 
 /**
  * 原生能力：
- *  1. 申请“所有文件访问”，用于直接写 /storage/emulated/0/Documents；
- *  2. SAF 目录选择与写入（用户想换目录时）；
- *  3. 没有权限时通过 MediaStore 写入 Download；
- *  4. 通过 FileProvider 把文件交给系统默认应用打开。
+ *  1. SAF 目录选择与写入（用户想换目录时）；
+ *  2. 默认通过 MediaStore 写入 Download（不需要敏感权限）；
+ *  3. 通过 FileProvider 把文件交给系统默认应用打开。
  */
 class MainActivity : FlutterActivity() {
 
@@ -34,11 +32,6 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "hasAllFilesAccess" -> result.success(hasAllFilesAccess())
-                    "requestAllFilesAccess" -> {
-                        requestAllFilesAccess()
-                        result.success(hasAllFilesAccess())
-                    }
                     "pickDirectory" -> pickDirectory(result)
                     "persistDirectory" -> {
                         val uri = call.argument<String>("uri")
@@ -56,30 +49,6 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
-    }
-
-    // ------------------------------------------------------------------ 权限
-
-    private fun hasAllFilesAccess(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else {
-            true
-        }
-    }
-
-    private fun requestAllFilesAccess() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        try {
-            startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                    Uri.parse("package:$packageName"),
-                ),
-            )
-        } catch (error: Exception) {
-            startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-        }
     }
 
     // ------------------------------------------------------------------ SAF
@@ -194,10 +163,11 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun copyToDownloads(subdirectory: String?, fileName: String, source: File): String {
+        // 始终放在 Download/电子教材 下；非扁平模式下再按学段/学科/版别分目录
         val relative = if (subdirectory.isNullOrEmpty()) {
             "${Environment.DIRECTORY_DOWNLOADS}/$DEFAULT_SUBDIRECTORY"
         } else {
-            "${Environment.DIRECTORY_DOWNLOADS}/$subdirectory"
+            "${Environment.DIRECTORY_DOWNLOADS}/$DEFAULT_SUBDIRECTORY/$subdirectory"
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = android.content.ContentValues().apply {
@@ -284,6 +254,6 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "tchmaterial/platform"
         private const val REQUEST_PICK_DIRECTORY = 4271
-        private const val DEFAULT_SUBDIRECTORY = "Textbooks"
+        private const val DEFAULT_SUBDIRECTORY = "电子教材"
     }
 }

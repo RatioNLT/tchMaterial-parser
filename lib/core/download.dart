@@ -1,9 +1,8 @@
 /// 下载管理：批量解析、限流下载、镜像回退、停止，以及书签与最终落盘。
 ///
 /// 落盘策略：先下载到应用缓存目录，成功后按用户选择的位置发布：
-///   * Documents（有“所有文件访问”）→ 直接复制；
-///   * SAF 目录 → 交给原生写入；
-///   * 没有权限 → MediaStore 写 Download。
+///   * Android：MediaStore 写 Download，或用 SAF 选定的目录；
+///   * 桌面端：直接写 Documents 下的目录（或用户自选的目录）。
 /// 这样无论目标位置是什么，都不会把半截文件留在公共目录里。
 library;
 
@@ -56,6 +55,9 @@ class DownloadManager extends ChangeNotifier {
 
   /// 桌面端自选的保存目录；为空时用平台默认目录。
   String documentsDir = '';
+
+  /// 扁平保存：true 时不按学段/学科/版别建子目录。
+  bool flatSave = false;
 
   final List<DownloadTask> _tasks = <DownloadTask>[];
   bool _stopping = false;
@@ -196,7 +198,7 @@ class DownloadManager extends ChangeNotifier {
       final task = DownloadTask(
         url: resource.url,
         fileName: name,
-        subdirectory: resource.relativeDir.map(sanitizeFilename).join('/'),
+        subdirectory: flatSave ? '' : resource.relativeDir.map(sanitizeFilename).join('/'),
         chapters: resource.chapters,
         title: name,
       );

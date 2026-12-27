@@ -35,22 +35,22 @@
 
 CI 会把扩展打包成 `token-extension.zip` 作为构建产物。
 
-### Android 保存位置策略
+### 保存位置
 
-1. **首次启动就申请**「所有文件访问」（写入公共文档目录需要它）；
-2. 授权成功 → 保存到 `/storage/emulated/0/Documents/Textbooks`；
-3. 用户想换位置 → 用系统目录选择器（SAF）自己选，权限持久化；
-4. 拒绝授权 → 改用 MediaStore 写入 `Download/Textbooks`（不需要敏感权限）。
+**Android**：默认通过 MediaStore 保存到 `Download/电子教材`（**不需要任何存储权限**）；
+想换位置就点主界面底部的路径文字，直接用 SAF 目录选择器选择，权限会持久化。
+**不使用「所有文件访问」**，清单里也没有该权限。
 
-主界面底部显示当前保存位置，点“更改”可随时切换。
+**桌面端**（Windows / Linux）：默认 `Documents/电子教材`，点路径文字可用系统对话框换任意目录。
 
 | 平台 | 默认下载目录 | 打开文件 |
 | --- | --- | --- |
-| Android | `/storage/emulated/0/Documents/Textbooks`（需「所有文件访问」；不可用时退回应用外部目录） | FileProvider 交给系统默认应用（浏览器 / 阅读器） |
-| Linux | `~/Documents/Textbooks`（无 Documents 时用 `~/Downloads`） | `xdg-open` |
-| Windows | `%USERPROFILE%\Documents\Textbooks` | 系统默认程序 |
+| Android | `Download/电子教材`（或 SAF 自选目录） | FileProvider 交给系统默认应用 |
+| Linux | `~/Documents/电子教材`（无 Documents 时用 `~/Downloads`） | `xdg-open` |
+| Windows | `%USERPROFILE%\Documents\电子教材` | 系统默认程序 |
 
-Android 首次下载前会提示授予「所有文件访问」，否则无法写入公共文档目录。
+默认按「学段 / 学科 / 版别」建子目录；主界面有 **“扁平保存”开关（默认关闭）**，
+打开后不再建分类子目录，文件直接放在根目录下。
 
 ## 体积
 

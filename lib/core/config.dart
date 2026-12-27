@@ -17,6 +17,7 @@ const String _keyDownloadDir = 'download_dir';
 const String _keyTargetMode = 'target_mode';
 const String _keySafTree = 'saf_tree_uri';
 const String _keyPermissionAsked = 'permission_asked';
+const String _keyFlatSave = 'flat_save';
 
 enum AppThemeMode { system, light, dark, oled }
 
@@ -28,6 +29,7 @@ class AppSettings {
     this.targetMode,
     this.safTreeUri,
     this.permissionAsked = false,
+    this.flatSave = false,
   });
 
   TokenCredentials credentials;
@@ -40,6 +42,9 @@ class AppSettings {
 
   /// 是否已经在首次启动时询问过存储权限。
   bool permissionAsked;
+
+  /// 扁平保存：不按学段/学科/版别建子目录，文件全部放在根目录下。默认关闭。
+  bool flatSave;
 }
 
 /// 配置存储；失败时不抛异常，退回默认值（与原工具一致：读不到就用默认配置）。
@@ -84,6 +89,7 @@ class SettingsStore {
         targetMode: data[_keyTargetMode] is String ? data[_keyTargetMode] as String : null,
         safTreeUri: data[_keySafTree] is String ? data[_keySafTree] as String : null,
         permissionAsked: data[_keyPermissionAsked] == true,
+        flatSave: data[_keyFlatSave] == true,
       );
     } on Exception {
       return AppSettings();
@@ -102,6 +108,7 @@ class SettingsStore {
       if (settings.targetMode != null) _keyTargetMode: settings.targetMode,
       if (settings.safTreeUri != null) _keySafTree: settings.safTreeUri,
       _keyPermissionAsked: settings.permissionAsked,
+      _keyFlatSave: settings.flatSave,
     };
     await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data));
   }

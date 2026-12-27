@@ -63,25 +63,15 @@ class AppState extends ChangeNotifier {
         AppThemeMode.system => ThemeMode.system,
       };
 
-  /// 是否需要在首次启动时询问存储位置（Android 未授权“所有文件访问”时）。
-  bool needsStoragePrompt = false;
-
   /// 当前下载目标模式。
   DownloadTarget get target => _downloads.target;
 
   Future<void> initialize() async {
     _settings = await _store.load();
     if (Platform.isAndroid) {
-      final granted = await hasAllFilesAccess();
-      final stored = _settings.targetMode;
-      if (!granted && stored == null) {
-        // 首次启动：先索要权限，由界面弹窗引导
-        needsStoragePrompt = true;
-        _applyTarget(DownloadTarget.downloads, persist: false);
-      } else if (stored == 'saf' && (_settings.safTreeUri?.isNotEmpty ?? false)) {
+      // Android 不使用“所有文件访问”：默认写 Download，用户改过路径时用 SAF 目录
+      if (_settings.targetMode == 'saf' && (_settings.safTreeUri?.isNotEmpty ?? false)) {
         _applyTarget(DownloadTarget.saf, persist: false);
-      } else if (granted || stored == 'documents') {
-        _applyTarget(DownloadTarget.documents, persist: false);
       } else {
         _applyTarget(DownloadTarget.downloads, persist: false);
       }
@@ -90,6 +80,7 @@ class AppState extends ChangeNotifier {
     }
     _downloadDir = await _currentLocationLabel();
     _downloads.documentsDir = _settings.downloadDir ?? '';
+    _downloads.flatSave = _settings.flatSave;
     await _importLegacyWindowsToken();
     notifyListeners();
     await refreshCatalog();
@@ -120,20 +111,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// 申请“所有文件访问”，成功后切回 Documents。
-  Future<bool> requestDocumentsAccess() async {
-    final granted = await requestAllFilesAccess() || await hasAllFilesAccess();
-    if (granted) {
-      _applyTarget(DownloadTarget.documents, persist: true);
-      _settings.safTreeUri = null;
-      await _store.save(_settings);
-      _downloadDir = await _currentLocationLabel();
-      needsStoragePrompt = false;
-      notifyListeners();
-    }
-    return granted;
-  }
-
   /// 让用户用 SAF 选择目录。
   Future<bool> chooseSafDirectory() async {
     final uri = await pickDirectory();
@@ -142,7 +119,6 @@ class AppState extends ChangeNotifier {
     _applyTarget(DownloadTarget.saf, persist: true);
     await _store.save(_settings);
     _downloadDir = await _currentLocationLabel();
-    needsStoragePrompt = false;
     notifyListeners();
     return true;
   }
@@ -192,17 +168,22 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// 使用 Download 目录（不需要敏感权限）。
-  Future<void> useDownloadDirectory() async {
-    _applyTarget(DownloadTarget.downloads, persist: true);
+  /// 恢复为默认的 Download 目录（Android）或默认文档目录（桌面）。
+  Future<void> useDefaultDirectory() async {
+    _settings.safTreeUri = null;
+    _settings.downloadDir = null;
+    _applyTarget(Platform.isAndroid ? DownloadTarget.downloads : DownloadTarget.documents, persist: true);
     await _store.save(_settings);
     _downloadDir = await _currentLocationLabel();
-    needsStoragePrompt = false;
+    _downloads.documentsDir = '';
     notifyListeners();
   }
 
-  void dismissStoragePrompt() {
-    needsStoragePrompt = false;
+  /// 扁平保存开关。
+  Future<void> setFlatSave(bool value) async {
+    _settings.flatSave = value;
+    _downloads.flatSave = value;
+    await _store.save(_settings);
     notifyListeners();
   }
 
