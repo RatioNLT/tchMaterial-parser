@@ -50,6 +50,128 @@ class _HomePageState extends State<HomePage> {
     if (!changed && mounted) _toast('未选择目录');
   }
 
+  @override
+  void dispose() {
+    state.removeListener(_onStateChanged);
+    _urls.removeListener(_syncCheckedFromUrls);
+    _urls.dispose();
+    _treeScroll.dispose();
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (mounted) setState(() {});
+  }
+
+  // ------------------------------------------------------------------ 链接
+
+  List<String> get _urlLines {
+    return _urls.text
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+  }
+
+  void _syncCheckedFromUrls() {
+    final current = _urlLines.toSet();
+    final next = <String>{
+      for (final (path, leaf) in iterLeaves(state.tree))
+        if (current.contains(leaf.resourceUrl(path))) path.join(':'),
+    };
+    if (next.length != _checked.length || !next.every(_checked.contains)) {
+      setState(() {
+        _checked
+          ..clear()
+          ..addAll(next);
+      });
+    } else {
+      setState(() {});
+    }
+  }
+
+  void _appendUrls(List<String> urls) {
+    final existing = _urlLines.toSet();
+    final added = <String>[
+      for (final url in urls)
+        if (!existing.contains(url)) url,
+    ];
+    if (added.isEmpty) return;
+    final text = _urls.text;
+    final prefix = text.isEmpty || text.endsWith('\n') ? '' : '\n';
+    _urls.text = '$text$prefix${added.join('\n')}';
+    _urls.selection = TextSelection.collapsed(offset: _urls.text.length);
+  }
+
+  void _removeUrls(List<String> urls) {
+    final removing = urls.toSet();
+    final kept = <String>[
+      for (final line in _urls.text.split('\n'))
+        if (!removing.contains(line.trim())) line,
+    ];
+    _urls.text = kept.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+  }
+
+  // ------------------------------------------------------------------ 树操作
+
+  bool _isExpanded(List<String> path) => _query.isNotEmpty || _expanded.contains(path.join(':'));
+
+  void _toggleExpanded(String id) {
+    setState(() {
+      if (!_expanded.remove(id)) _expanded.add(id);
+    });
+  }
+
+  void _toggleLeaf(List<String> path, ResourceNode leaf) {
+    final url = leaf.resourceUrl(path);
+    final key = path.join(':');
+    final checked = !_checked.contains(key);
+    setState(() {
+      if (checked) {
+        _checked.add(key);
+      } else {
+        _checked.remove(key);
+      }
+    });
+    if (checked) {
+      _appendUrls(<String>[url]);
+    } else {
+      _removeUrls(<String>[url]);
+    }
+  }
+
+  void _toggleCategory(List<String> path, ResourceNode node) {
+    final leaves = <(List<String>, ResourceNode)>[...iterLeaves(node.children, path)];
+    final keys = <String>[for (final (leafPath, _) in leaves) leafPath.join(':')];
+    final allChecked = keys.isNotEmpty && keys.every(_checked.contains);
+    setState(() {
+      if (allChecked) {
+        _checked.removeAll(keys);
+      } else {
+        _checked.addAll(keys);
+      }
+    });
+    final urls = <String>[for (final (leafPath, leaf) in leaves) leaf.resourceUrl(leafPath)];
+    if (allChecked) {
+      _removeUrls(urls);
+    } else {
+      _appendUrls(urls);
+    }
+  }
+
+  _CheckState _checkStateOf(List<String> path, ResourceNode node) {
+    if (node.children.isEmpty) {
+      return _checked.contains(path.join(':')) ? _CheckState.checked : _CheckState.unchecked;
+    }
+    final leaves = <(List<String>, ResourceNode)>[...iterLeaves(node.children, path)];
+    if (leaves.isEmpty) return _CheckState.unchecked;
+    final checkedCount = leaves.where((leaf) => _checked.contains(leaf.$1.join(':'))).length;
+    if (checkedCount == 0) return _CheckState.unchecked;
+    return checkedCount == leaves.length ? _CheckState.checked : _CheckState.partial;
+  }
+
+  // ------------------------------------------------------------------ 动作
+
   Future<void> _download() async {
     final urls = _urlLines;
     if (urls.isEmpty) {

@@ -361,7 +361,7 @@ class PdfDocumentData {
   /// 对象流解压：切片边界常常多出换行或空白，逐个候选重试，避免整份文件被判损坏。
   Uint8List _inflateTolerant(Map<String, Object?> dictionary, Uint8List raw) {
     var start = 0;
-    var end = raw.length;
+    final end = raw.length;
     while (start < end && (raw[start] == 0x0A || raw[start] == 0x0D || raw[start] == 0x20)) {
       start++;
     }

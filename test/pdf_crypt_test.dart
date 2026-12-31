@@ -21,7 +21,7 @@ void main() {
 
   group('文件密钥推导', () {
     _expectedFileKeys.forEach((name, expected) {
-      test('$name', () {
+      test(name, () {
         final document = PdfDocumentData(_fixture(name));
         final crypt = document.crypt;
         expect(crypt, isNotNull, reason: '应识别为加密文件');
