@@ -15,7 +15,11 @@ import 'package:path_provider/path_provider.dart';
 const MethodChannel _channel = MethodChannel('tchmaterial/platform');
 
 /// 应用在所有目标位置下的子目录名。
-const String kDownloadSubdirectory = '电子教材';
+/// 默认（分层）模式下的根目录名。
+const String kLibraryFolder = '电子教材';
+
+/// 扁平保存模式下的根目录名。
+const String kFlatFolder = 'Textbooks';
 
 /// 下载目标的三种模式。
 enum DownloadTarget { documents, saf, downloads }
@@ -30,34 +34,24 @@ class PublishResult {
 
 // ------------------------------------------------------------------ 默认目录
 
-/// 桌面端（Windows / Linux）的文档目录；Android 不使用（改走 Download / SAF）。
+/// 桌面端（Windows / Linux）的基目录（用户文档目录）；Android 不使用（改走 Download / SAF）。
+/// 具体保存根目录（电子教材 / Textbooks）由调用方按模式拼接。
 Future<String> documentsDirectory() async {
-  if (Platform.isAndroid) {
-    final support = await getApplicationSupportDirectory();
-    return '${support.path}${Platform.pathSeparator}$kDownloadSubdirectory';
-  }
   if (Platform.isWindows) {
     final profile = Platform.environment['USERPROFILE'];
     if (profile != null && profile.isNotEmpty) {
       final documents = '$profile${Platform.pathSeparator}Documents';
-      if (await isWritableDirectory(documents)) {
-        return '$documents${Platform.pathSeparator}$kDownloadSubdirectory';
-      }
+      if (await isWritableDirectory(documents)) return documents;
     }
-  } else {
+  } else if (!Platform.isAndroid) {
     final home = Platform.environment['HOME'];
     if (home != null && home.isNotEmpty) {
       final documents = '$home/Documents';
-      if (await isWritableDirectory(documents)) {
-        return '$documents/$kDownloadSubdirectory';
-      }
-      if (await isWritableDirectory(home)) {
-        return '$home/Downloads/$kDownloadSubdirectory';
-      }
+      if (await isWritableDirectory(documents)) return documents;
+      if (await isWritableDirectory(home)) return '$home/Downloads';
     }
   }
-  final support = await getApplicationSupportDirectory();
-  return '${support.path}${Platform.pathSeparator}$kDownloadSubdirectory';
+  return (await getApplicationSupportDirectory()).path;
 }
 
 /// 目录是否存在且可写（实际建一个临时文件再删掉）。

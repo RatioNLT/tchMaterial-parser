@@ -163,11 +163,11 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun copyToDownloads(subdirectory: String?, fileName: String, source: File): String {
-        // 始终放在 Download/电子教材 下；非扁平模式下再按学段/学科/版别分目录
+        // subdirectory 由 Dart 按模式拼好：电子教材/学段/学科/版别 或 Textbooks
         val relative = if (subdirectory.isNullOrEmpty()) {
             "${Environment.DIRECTORY_DOWNLOADS}/$DEFAULT_SUBDIRECTORY"
         } else {
-            "${Environment.DIRECTORY_DOWNLOADS}/$DEFAULT_SUBDIRECTORY/$subdirectory"
+            "${Environment.DIRECTORY_DOWNLOADS}/$subdirectory"
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = android.content.ContentValues().apply {

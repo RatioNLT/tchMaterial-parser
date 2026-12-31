@@ -98,15 +98,19 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// 当前模式的根目录名：扁平保存用 Textbooks，否则用 电子教材。
+  String get _folderName => _settings.flatSave ? kFlatFolder : kLibraryFolder;
+
   Future<String> _currentLocationLabel() async {
     switch (_downloads.target) {
       case DownloadTarget.documents:
-        return documentsDirectory();
+        final base = _settings.downloadDir ?? await documentsDirectory();
+        return '$base${Platform.pathSeparator}$_folderName';
       case DownloadTarget.saf:
         final uri = _settings.safTreeUri;
         return uri == null ? '尚未选择目录' : '自选目录（SAF）：${Uri.parse(uri).pathSegments.last}';
       case DownloadTarget.downloads:
-        return Platform.isAndroid ? 'Download/$kDownloadSubdirectory' : await documentsDirectory();
+        return 'Download/$_folderName';
     }
   }
 
@@ -183,6 +187,7 @@ class AppState extends ChangeNotifier {
     _settings.flatSave = value;
     _downloads.flatSave = value;
     await _store.save(_settings);
+    _downloadDir = await _currentLocationLabel();
     notifyListeners();
   }
 

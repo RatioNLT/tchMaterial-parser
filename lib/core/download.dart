@@ -198,7 +198,12 @@ class DownloadManager extends ChangeNotifier {
       final task = DownloadTask(
         url: resource.url,
         fileName: name,
-        subdirectory: flatSave ? '' : resource.relativeDir.map(sanitizeFilename).join('/'),
+        subdirectory: flatSave
+            ? kFlatFolder
+            : <String>[
+                kLibraryFolder,
+                for (final part in resource.relativeDir) sanitizeFilename(part),
+              ].join('/'),
         chapters: resource.chapters,
         title: name,
       );

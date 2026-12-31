@@ -509,11 +509,11 @@ class _HomePageState extends State<HomePage> {
                     value: state.settings.flatSave,
                     onChanged: (value) async {
                       await state.setFlatSave(value);
-                      if (mounted && value) _toast('已开启扁平保存：不再按学段/学科建子目录');
+                      if (mounted && value) _toast('已开启扁平保存：改存到 Textbooks，不按学段/学科建子目录');
                     },
                   ),
                   const Tooltip(
-                    message: '默认按学段/学科/版别建立子目录；开启后所有文件直接放在根目录下',
+                    message: '默认存到 电子教材/学段/学科/版别；开启后改存到 Textbooks，文件不再分层',
                     child: Text('扁平保存'),
                   ),
                 ],
