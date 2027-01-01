@@ -113,7 +113,7 @@ class _DownloadPageState extends State<DownloadPage> {
             child: tasks.isEmpty
                 ? Center(
                     child: Text(
-                      '还没有下载任务\n在主界面勾选教材后点击“下载”',
+                      '还没有下载任务\n在主界面勾选教材后点击“下载”\n任务记录会保留，重启后仍可查看与重试',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
@@ -208,6 +208,17 @@ class _DownloadPageState extends State<DownloadPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+          if (task.details != null && task.details!.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 2),
+            Text(
+              task.details!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
             ),
           ],
           Row(

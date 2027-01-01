@@ -79,6 +79,7 @@ class AppState extends ChangeNotifier {
     }
     _downloadDir = await _currentLocationLabel();
     _downloads.documentsDir = _settings.downloadDir ?? '';
+    await _downloads.restore();
     _downloads.flatSave = _settings.flatSave;
     await _importLegacyWindowsToken();
     notifyListeners();

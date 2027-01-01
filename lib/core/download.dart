@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'api.dart';
+import 'download_store.dart';
 import 'filenames.dart';
 import 'models.dart';
 import 'network.dart';
@@ -44,7 +45,8 @@ class DownloadManager extends ChangeNotifier {
     required this.target,
     required this.treeUri,
     this.onChanged,
-  });
+    DownloadStore? store,
+  }) : _store = store ?? DownloadStore();
 
   final NetworkClient client;
   final ResourceParser parser;
@@ -60,6 +62,9 @@ class DownloadManager extends ChangeNotifier {
   bool flatSave = false;
 
   final List<DownloadTask> _tasks = <DownloadTask>[];
+  final DownloadStore _store;
+  DateTime _lastPersist = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _restoring = false;
   bool _stopping = false;
   bool _parsing = false;
   bool _batchRunning = false;
@@ -74,8 +79,53 @@ class DownloadManager extends ChangeNotifier {
 
   void _notify() {
     _recount();
+    _schedulePersist();
     onChanged?.call();
     notifyListeners();
+  }
+
+  /// 启动时恢复历史任务。只调用一次。
+  Future<void> restore() async {
+    _restoring = true;
+    try {
+      final restored = await _store.load();
+      if (restored.isEmpty) return;
+      // 与本次会话中可能已存在的任务合并：按 url + 保存路径去重
+      final existing = <String>{
+        for (final task in _tasks) '${task.url}|${task.savePath}',
+      };
+      for (final task in restored) {
+        if (existing.add('${task.url}|${task.savePath}')) _tasks.add(task);
+      }
+      _notify();
+    } finally {
+      _restoring = false;
+    }
+  }
+
+  /// 进度刷新很频繁，持久化按 2 秒节流，避免反复写盘。
+  void _schedulePersist() {
+    if (_restoring) return;
+    final now = DateTime.now();
+    if (now.difference(_lastPersist) < const Duration(seconds: 2)) return;
+    _lastPersist = now;
+    unawaited(_persist());
+  }
+
+  Future<void> _persist() async {
+    await _store.save(List<DownloadTask>.from(_tasks));
+  }
+
+  /// 立即落盘（批结束、删除记录等关键节点调用）。
+  Future<void> flushPersistence() async {
+    _lastPersist = DateTime.now();
+    await _persist();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_persist());
+    super.dispose();
   }
 
   void _recount() {
@@ -248,12 +298,14 @@ class DownloadManager extends ChangeNotifier {
   void removeTask(DownloadTask task) {
     if (task.finished) {
       _tasks.remove(task);
+      unawaited(flushPersistence());
       _notify();
     }
   }
 
   void clearCompleted() {
     _tasks.removeWhere((task) => task.group == TaskGroup.complete);
+    unawaited(flushPersistence());
     _notify();
   }
 
@@ -267,6 +319,7 @@ class DownloadManager extends ChangeNotifier {
     await Future.wait(workers);
     _batchRunning = false;
     _stopping = false;
+    await flushPersistence();
     _notify();
   }
 
